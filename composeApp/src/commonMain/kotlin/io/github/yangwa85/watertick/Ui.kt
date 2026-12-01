@@ -1,0 +1,256 @@
+package io.github.yangwa85.watertick
+
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+
+/**
+ * 全 App 共用的形状、留白与动效基准。
+ * 页面里只引用这里的档位，不再各写一套圆角和透明度。
+ */
+object AppDimens {
+    /** 内容卡：流水、设置分区、历史卡片 */
+    val cardRadius = 22.dp
+
+    /** 次级容器：折叠标题行、内嵌面板 */
+    val panelRadius = 18.dp
+
+    /** 主状态卡与浮层：提醒摘要、记录浮层、底部导航 */
+    val heroRadius = 26.dp
+
+    val cardAlpha = 0.86f
+    val cardBorderAlpha = 0.62f
+    val pagePadding = 20.dp
+}
+
+object AppMotion {
+    /** 轻反馈：按压、选中态 */
+    const val quick = 160
+
+    /** 常规入场 */
+    const val base = 340
+
+    /** 水位、进度这类一次性变化 */
+    const val slow = 900
+
+    /** 首屏分段入场的间隔 */
+    const val stagger = 55
+}
+
+/**
+ * 统一纸面卡片：纸面底色 + 极浅描边，不带阴影，靠留白和描边形成层次。
+ * 需要更强的层次时，由外层自己加 offset 或 surface。
+ */
+@Composable
+fun AppCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(AppDimens.cardRadius),
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = shape,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = AppDimens.cardAlpha),
+        ),
+        border = BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppDimens.cardBorderAlpha),
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
+    ) {
+        Column(modifier = Modifier.padding(contentPadding), content = content)
+    }
+}
+
+/** 分区小标题：统一使用主色的 labelLarge，左侧留 4dp 与卡片圆角对齐 */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 4.dp),
+    )
+}
+
+/** 带标题的分区卡片 */
+@Composable
+fun AppSection(
+    title: String,
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SectionLabel(title)
+        Spacer(Modifier.height(8.dp))
+        AppCard(contentPadding = contentPadding, content = content)
+    }
+}
+
+/**
+ * 全 App 统一的选项芯片，替代 Material3 FilterChip。
+ *
+ * FilterChip 在桌面端 hover 时由 M3 状态层叠加出「灰底 + 发白文字」的观感
+ * （深色主题尤甚），且不同主题下对比度不受控。这里改成自行控制配色：
+ * 选中=主色容器底 + 深字，未选中=次级容器底 + 深字，hover 只做轻微主色着色，
+ * 不使用水波纹，避免鼠标经过时文字和背景互相「打架」。
+ */
+@Composable
+fun ChoiceChip(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val pressed by interactionSource.collectIsPressedAsState()
+    val colors = MaterialTheme.colorScheme
+    val active = enabled && (hovered || pressed)
+
+    val containerColor = when {
+        !enabled -> colors.surfaceVariant.copy(alpha = 0.45f)
+        selected -> colors.primaryContainer
+        active -> colors.primaryContainer.copy(alpha = 0.45f)
+        else -> colors.surfaceVariant.copy(alpha = 0.72f)
+    }
+    val labelColor = when {
+        !enabled -> colors.onSurfaceVariant.copy(alpha = 0.45f)
+        selected -> colors.onPrimaryContainer
+        else -> colors.onSurfaceVariant
+    }
+    val borderColor = when {
+        !enabled -> colors.outlineVariant.copy(alpha = 0.45f)
+        selected -> colors.primary.copy(alpha = 0.38f)
+        else -> colors.outlineVariant.copy(alpha = 0.85f)
+    }
+
+    Surface(
+        modifier = modifier.clickable(
+            interactionSource = interactionSource,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        ),
+        shape = RoundedCornerShape(16.dp),
+        color = containerColor,
+        border = BorderStroke(1.dp, borderColor),
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = labelColor,
+        )
+    }
+}
+
+/**
+ * 可点击 + 按下轻微回弹。全 App 的卡片、行、按钮统一用它代替裸 clickable，
+ * 让触觉反馈保持一致，而不是只有 Material 水波纹。
+ */
+@Composable
+fun Modifier.pressClick(
+    enabled: Boolean = true,
+    pressedScale: Float = 0.97f,
+    onClick: () -> Unit,
+): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) pressedScale else 1f,
+        animationSpec = spring(
+            dampingRatio = 0.58f,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "press-scale",
+    )
+    return this
+        .graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+        .clickable(
+            interactionSource = interaction,
+            indication = LocalIndication.current,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
+/**
+ * 首屏分段入场：淡入 + 从下方轻推上来。
+ * index 越小越早出现，用来给首页的三个层级排出节奏。
+ */
+@Composable
+fun EnterFromBottom(
+    index: Int = 0,
+    modifier: Modifier = Modifier,
+    distance: Dp = 16.dp,
+    content: @Composable () -> Unit,
+) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(index.coerceIn(0, 8) * AppMotion.stagger.toLong())
+        shown = true
+    }
+    val alpha by animateFloatAsState(
+        targetValue = if (shown) 1f else 0f,
+        animationSpec = tween(durationMillis = 380),
+        label = "enter-alpha",
+    )
+    val rise by animateDpAsState(
+        targetValue = if (shown) 0.dp else distance,
+        animationSpec = spring(
+            dampingRatio = 0.86f,
+            stiffness = Spring.StiffnessMediumLow,
+        ),
+        label = "enter-rise",
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer { this.alpha = alpha }
+            .offset(y = rise),
+    ) {
+        content()
+    }
+}

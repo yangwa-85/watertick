@@ -1,0 +1,127 @@
+package io.github.yangwa85.watertick
+
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.application
+import androidx.compose.ui.window.rememberWindowState
+import io.github.yangwa85.watertick.reminder.DesktopReminderTray
+import kotlinx.coroutines.delay
+import java.awt.Frame
+import javax.swing.SwingUtilities
+import kotlin.system.exitProcess
+
+fun main(args: Array<String>) {
+    // 开机自启动时静默进托盘，不弹窗口打断用户
+    val startInTray = args.any { it.equals("--autostart", ignoreCase = true) }
+
+    // 单实例：已有实例在跑就请它把窗口顶到前面，本进程直接退出。
+    // 静默启动时不抢焦点，避免开机瞬间凭空弹出窗口。
+    if (!SingleInstance.acquire(requestForeground = !startInTray)) {
+        exitProcess(0)
+    }
+    // 便携版可能被挪过目录，启动项里存的绝对路径会失效，这里按当前位置重写
+    runCatching { AutoStart.reconcile() }
+
+    launchApp(startInTray)
+}
+
+private fun launchApp(startInTray: Boolean) = application {
+    val previewDestination = System.getenv("HESHUI_PREVIEW_TAB")
+        ?.uppercase()
+        ?.let { name -> Destination.entries.firstOrNull { it.name == name } }
+        ?: Destination.TODAY
+
+    DesktopReminderTray.ensure()
+    var windowVisible by remember { mutableStateOf(!startInTray) }
+    // 同步给主页：收进托盘后停掉水面动画，避免后台空转累积内存
+    LaunchedEffect(windowVisible) { WindowVisibility.setVisible(windowVisible) }
+    // 托盘请求计数：每次点托盘 +1，触发窗口置前/取焦点
+    var restoreRequest by remember { mutableIntStateOf(0) }
+    // 提醒：桌面端一律走独立置顶窗口（应用内弹框意义不大，切到前台才发现已经错过提醒）
+    var showReminderOverlay by remember { mutableStateOf(false) }
+    var reminderMessage by remember { mutableStateOf("") }
+
+    // 到点/预览共用的分发入口
+    fun fireReminder(message: String) {
+        reminderMessage = message
+        showReminderOverlay = true
+    }
+
+    // 供设置页「预览提醒效果」调用，走和真实提醒完全相同的链路
+    val previewReminder = { fireReminder("这是一条预览提醒 · 点水量即可记一笔") }
+
+    LaunchedEffect(Unit) {
+        DesktopReminderTray.setHandlers(
+            openWindow = {
+                windowVisible = true
+                restoreRequest++
+            },
+            onReminder = { message ->
+                // 调度器在后台线程触发，切回 EDT 再改 Compose 状态
+                SwingUtilities.invokeLater { fireReminder(message) }
+            },
+            exitApp = {
+                DesktopReminderTray.shutdown()
+                exitApplication()
+            },
+        )
+        // 重复双击时，后来的实例会请求这里把窗口顶到前面
+        SingleInstance.onShowRequested = {
+            SwingUtilities.invokeLater {
+                windowVisible = true
+                restoreRequest++
+            }
+        }
+    }
+
+    Window(
+        // 上班时关掉窗口也不退出：收进托盘继续按计划提醒
+        onCloseRequest = { windowVisible = false },
+        visible = windowVisible,
+        title = "喝水时刻 · WaterTick",
+        state = rememberWindowState(width = 840.dp, height = 450.dp),
+    ) {
+        // WindowScope 里的 window 就是底层 ComposeWindow（java.awt.Frame）
+        val awtWindow = window
+        LaunchedEffect(restoreRequest) {
+            if (restoreRequest == 0) return@LaunchedEffect
+            // LaunchedEffect 已运行在 EDT，直接操作原生窗口。
+            // 等 visible=true 的重组真正应用后再置前。
+            delay(60)
+            awtWindow.isVisible = true
+            if (awtWindow.state == Frame.ICONIFIED) {
+                awtWindow.state = Frame.NORMAL
+            }
+            // Windows 的 foreground lock 会拦截单纯的 toFront()：
+            // 临时置顶强制窗口上浮，拿到焦点后再取消。
+            // finally 兜底：连续点击导致协程取消时也必须恢复，否则窗口会一直悬在最上层。
+            try {
+                awtWindow.isAlwaysOnTop = true
+                awtWindow.toFront()
+                awtWindow.requestFocus()
+                delay(120)
+            } finally {
+                awtWindow.isAlwaysOnTop = false
+            }
+        }
+        App(
+            initialDestination = previewDestination,
+            reminderRequest = 0,
+            reminderMessage = reminderMessage,
+            onPreviewReminder = previewReminder,
+        )
+    }
+
+    // 独立全屏窗口：透明置顶，盖住其它程序，不依赖主窗口是否在前台
+    ReminderOverlayWindow(
+        visible = showReminderOverlay,
+        message = reminderMessage,
+        onDismiss = { showReminderOverlay = false },
+    )
+}

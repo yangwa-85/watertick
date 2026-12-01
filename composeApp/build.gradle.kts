@@ -1,0 +1,122 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.ksp)
+    alias(libs.plugins.kotlin.serialization)
+}
+
+kotlin {
+    androidTarget {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
+    }
+
+    jvm("desktop")
+
+    sourceSets {
+        commonMain {
+            kotlin.srcDir("build/generated/ksp/metadata/commonMain/kotlin")
+            dependencies {
+                implementation(compose.runtime)
+                implementation(compose.foundation)
+                implementation(compose.animation)
+                implementation(compose.material3)
+                implementation(compose.ui)
+                implementation(compose.materialIconsExtended)
+                implementation(libs.kotlinx.coroutines.core)
+                implementation(libs.kotlinx.datetime)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.androidx.room.runtime)
+                implementation(libs.androidx.sqlite.bundled)
+            }
+        }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+        }
+        val desktopMain by getting
+        desktopMain.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.kotlinx.coroutines.swing)
+        }
+    }
+}
+
+dependencies {
+    add("kspCommonMainMetadata", libs.androidx.room.compiler)
+    add("kspAndroid", libs.androidx.room.compiler)
+    add("kspDesktop", libs.androidx.room.compiler)
+}
+
+ksp {
+    arg("room.generateKotlin", "true")
+}
+
+android {
+    namespace = "io.github.yangwa85.watertick"
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = "io.github.yangwa85.watertick"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 4
+        versionName = "0.3.1-preview"
+    }
+
+    // 统一调试签名入库：本地与 CI 构建签名一致，覆盖升级不丢数据
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("signing/debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+compose.desktop {
+    application {
+        mainClass = "io.github.yangwa85.watertick.MainKt"
+
+        // 运行时 JVM 参数：不设 Xmx 时 JVM 默认按物理内存 1/4 扩堆，
+        // 在这种小工具上会白白占掉几百 MB 到 1GB。
+        // 注意 gradle.properties 的 org.gradle.jvmargs 只影响构建进程，与这里无关。
+        jvmArgs += listOf(
+            "-Xms32m",
+            // 堆上限从 384m 再降到 256m：水面动画已降频，小工具用不到更大堆
+            "-Xmx256m",
+            // SerialGC 没有 G1 的后台线程和 remembered set 开销，小堆更省
+            "-XX:+UseSerialGC",
+            // 空闲时主动把堆归还系统，久驻托盘时内存会回落而不是一直维持高位
+            "-XX:MaxHeapFreeRatio=40",
+            "-XX:MinHeapFreeRatio=15",
+            "-XX:MaxMetaspaceSize=160m",
+            "-XX:ReservedCodeCacheSize=48m",
+            "-Xss512k",
+            "-Dfile.encoding=UTF-8",
+        )
+
+        nativeDistributions {
+            targetFormats(TargetFormat.Exe)
+            packageName = "WaterTick"
+            packageVersion = "0.1.0"
+            description = "WaterTick - Hydration Reminder and Tracker"
+            vendor = "WaterTick"
+        }
+    }
+}

@@ -1,0 +1,115 @@
+package io.github.yangwa85.watertick.reminder
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.util.Log
+import io.github.yangwa85.watertick.data.AppContainer
+import io.github.yangwa85.watertick.sync.SyncEngine
+import io.github.yangwa85.watertick.sync.SyncPreferences
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+class ReminderAlarmReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != ACTION_TRIGGER) return
+
+        val slotKey = intent.getLongExtra(EXTRA_SLOT_KEY, 0L)
+        val pendingResult = goAsync()
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            try {
+                val repository = AppContainer.repository
+                val settings = repository.reminderSettings.first()
+                val entries = repository.entries.first()
+                val goal = repository.dailyGoal.first()
+                val now = Clock.System.now()
+                val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+                val nowMs = now.toEpochMilliseconds()
+                val myDeviceId = SyncPreferences.readDeviceId()
+                val plannedTrigger = if (slotKey > 0L) {
+                    slotKey
+                } else {
+                    ReminderPlanner.nextTrigger(settings, now, entries, goal) ?: 0L
+                }
+
+                // 跨设备去重：本轮提醒已由其他设备弹出时本机跳过。
+                // 只允许一次短超时（约 5 秒）的查询，超时立即回退为正常提醒。
+                var suppressed = false
+                val config = SyncPreferences.readConfig()
+                if (config.enabled && config.isConfigured) {
+                    val localMark = repository.reminderMark()
+                    if (ReminderDedup.shouldSuppress(myDeviceId, plannedTrigger, localMark, nowMs)) {
+                        suppressed = true
+                        Log.d(TAG, "skip: marked by ${localMark?.deviceId}")
+                    } else {
+                        val remoteMark = SyncEngine(repository).fetchRemoteMark(config)
+                        if (ReminderDedup.shouldSuppress(myDeviceId, plannedTrigger, remoteMark, nowMs)) {
+                            suppressed = true
+                            Log.d(TAG, "skip: remote mark from ${remoteMark?.deviceId}")
+                        }
+                    }
+                }
+
+                if (settings.enabled && settings.localEnabled && !suppressed) {
+                    val shouldShow = ReminderPlanner.shouldShowProgressReminder(
+                        settings = settings,
+                        at = now,
+                        entries = entries,
+                        dailyGoalMl = goal,
+                    )
+                    if (shouldShow) {
+                        val total = ReminderPlanner.totalForDate(entries, today)
+                        runCatching {
+                            ReminderNotificationHelper.showReminder(
+                                context = context,
+                                settings = settings,
+                                totalMl = total,
+                                goalMl = goal,
+                            )
+                        }
+                        repository.saveReminderMark(
+                            ReminderMark(
+                                slotKey = plannedTrigger,
+                                deviceId = myDeviceId,
+                                shownAtEpochMs = nowMs,
+                            ),
+                        )
+                    }
+                }
+
+                // 尽快把标记同步出去，另一台设备的下一次触发才能看到；失败不影响本机提醒
+                if (config.enabled && config.isConfigured) {
+                    runCatching { SyncEngine(repository).sync(config) }
+                }
+
+                // 用（可能已合并）最新数据重排下一次提醒
+                val latestSettings = repository.reminderSettings.first()
+                val latestEntries = repository.entries.first()
+                val latestGoal = repository.dailyGoal.first()
+                ReminderAlarmScheduler.scheduleNext(
+                    ReminderPlanner.nextTrigger(
+                        settings = latestSettings,
+                        now = Clock.System.now(),
+                        entries = latestEntries,
+                        dailyGoalMl = latestGoal,
+                    ),
+                )
+            } catch (_: Throwable) {
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    companion object {
+        const val ACTION_TRIGGER = "io.github.yangwa85.watertick.action.REMINDER_TRIGGER"
+        const val EXTRA_SLOT_KEY = "slot_key"
+        private const val TAG = "ReminderDedup"
+    }
+}

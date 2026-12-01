@@ -1,0 +1,140 @@
+package io.github.yangwa85.watertick.reminder
+
+import androidx.compose.runtime.Composable
+import io.github.yangwa85.watertick.data.AppContainer
+import io.github.yangwa85.watertick.sync.SyncEngine
+import io.github.yangwa85.watertick.sync.SyncPreferences
+import java.awt.SystemTray
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+
+actual object ReminderAlarmScheduler {
+    private const val MIN_NOTIFICATION_DELAY_MS = 1_000L
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var scheduledJob: Job? = null
+
+    /** 本轮提醒对应的计划触发时间，用于跨设备提醒去重 */
+    private var lastSlotKey: Long = 0L
+
+    actual fun scheduleNext(triggerAtEpochMillis: Long?) {
+        lastSlotKey = triggerAtEpochMillis ?: 0L
+        val previousJob = scheduledJob
+        scheduledJob = null
+        previousJob?.cancel()
+
+        if (triggerAtEpochMillis == null) return
+        val now = Clock.System.now().toEpochMilliseconds()
+        val delayMs = (triggerAtEpochMillis - now).coerceAtLeast(MIN_NOTIFICATION_DELAY_MS)
+
+        scheduledJob = scope.launch {
+            delay(delayMs)
+            if (!isActive) return@launch
+            showReminderNow()
+        }
+    }
+
+    private suspend fun showReminderNow() {
+        try {
+            val repository = AppContainer.repository
+            val settings = repository.reminderSettings.first()
+            val entries = repository.entries.first()
+            val goal = repository.dailyGoal.first()
+            val now = Clock.System.now()
+            val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
+            val nowMs = now.toEpochMilliseconds()
+            val myDeviceId = SyncPreferences.readDeviceId()
+
+            // 跨设备去重：本轮提醒已由其他设备弹出时本机跳过；查询失败则正常提醒
+            var suppressed = false
+            val config = SyncPreferences.readConfig()
+            if (config.enabled && config.isConfigured) {
+                val localMark = repository.reminderMark()
+                if (ReminderDedup.shouldSuppress(myDeviceId, lastSlotKey, localMark, nowMs)) {
+                    suppressed = true
+                } else {
+                    val remoteMark = SyncEngine(repository).fetchRemoteMark(config)
+                    suppressed = ReminderDedup.shouldSuppress(myDeviceId, lastSlotKey, remoteMark, nowMs)
+                }
+            }
+
+            val shouldShow = ReminderPlanner.shouldShowProgressReminder(
+                settings = settings,
+                at = now,
+                entries = entries,
+                dailyGoalMl = goal,
+            )
+            if (shouldShow && !suppressed) {
+                val total = ReminderPlanner.totalForDate(entries, today)
+                val remaining = (goal - total).coerceAtLeast(0)
+                val message = if (total <= 0) {
+                    "今天还没有喝水记录，先来一杯水吧"
+                } else {
+                    "今天已喝 $total ml，还差 $remaining ml 达成目标"
+                }
+                // 不再走系统通知：直接弹出录入页，提醒和记录一步完成
+                DesktopReminderTray.requestReminder(message)
+                repository.saveReminderMark(
+                    ReminderMark(
+                        slotKey = lastSlotKey,
+                        deviceId = myDeviceId,
+                        shownAtEpochMs = nowMs,
+                    ),
+                )
+            }
+
+            // 尽快发布标记，另一台设备的下一次触发才能看到；失败不影响本机提醒
+            if (config.enabled && config.isConfigured) {
+                runCatching { SyncEngine(repository).sync(config) }
+            }
+
+            val nextTrigger = ReminderPlanner.nextTrigger(
+                settings = settings,
+                now = Clock.System.now(),
+                entries = entries,
+                dailyGoalMl = goal,
+            )
+            if (nextTrigger != null) {
+                scheduleNext(nextTrigger)
+            }
+        } catch (_: Throwable) {
+        }
+    }
+}
+
+actual fun canScheduleExactReminders(): Boolean? =
+    if (SystemTray.isSupported()) true else null
+
+actual fun requestExactReminderPermission() = Unit
+
+actual fun areRemindersNotificationsAllowed(): Boolean? =
+    if (SystemTray.isSupported()) true else null
+
+actual fun openReminderNotificationSettings() = Unit
+
+@Composable
+actual fun EnsureReminderNotificationPermission(enabled: Boolean) = Unit
+
+actual fun checkReminderPermissions(): ReminderPermissionCheck {
+    val traySupported = SystemTray.isSupported()
+    return ReminderPermissionCheck(
+        notificationsAllowed = traySupported,
+        exactAlarmAllowed = traySupported,
+        vibratorAvailable = null,
+        channels = emptyList(),
+    )
+}
+
+actual fun openReminderChannelSettings(): Boolean = false
+
+actual fun openAutoStartSettings(): Boolean = false
+
+actual fun openBatteryOptimizationSettings() = Unit

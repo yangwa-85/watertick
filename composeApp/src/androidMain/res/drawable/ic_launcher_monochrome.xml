@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主题图标（Android 13+）：只保留杯子轮廓和半杯水，由系统统一着色 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group>
+        <clip-path android:pathData="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z" />
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M0,54 C20,51 40,58 56,54.5 C74,51 92,57 108,54 L108,108 L0,108 Z" />
+    </group>
+
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.1" />
+</vector>

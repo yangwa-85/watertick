@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 自适应图标前景：一只装了半杯水的玻璃杯 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 杯身：很淡的白，表现玻璃的通透 -->
+    <path
+        android:fillAlpha="0.16"
+        android:fillColor="#FFFFFF"
+        android:pathData="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z" />
+
+    <!-- 水：裁剪在杯身内，水面是一条缓波 -->
+    <group>
+        <clip-path android:pathData="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z" />
+        <path android:pathData="M0,54 C20,51 40,58 56,54.5 C74,51 92,57 108,54 L108,108 L0,108 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endColor="#4FC6E8"
+                    android:endX="54"
+                    android:endY="86"
+                    android:startColor="#A9EDFF"
+                    android:startX="54"
+                    android:startY="54"
+                    android:type="linear" />
+            </aapt:attr>
+        </path>
+        <!-- 水面高光 -->
+        <path
+            android:fillColor="#00000000"
+            android:pathData="M0,54 C20,51 40,58 56,54.5 C74,51 92,57 108,54"
+            android:strokeAlpha="0.45"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="1.6" />
+    </group>
+
+    <!-- 杯口 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z"
+        android:strokeAlpha="0.96"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.4" />
+</vector>

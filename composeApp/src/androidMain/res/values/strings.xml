@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shortcut_record_short">记录喝水</string>
+    <string name="shortcut_record_long">打开记录浮层，快速记录一杯水</string>
+
+    <string name="widget_ring_label">今日水位</string>
+    <string name="widget_ring_description">百分比、已喝和还差水量，一眼看进度</string>
+    <string name="widget_overview_label">今日概览</string>
+    <string name="widget_overview_description">进度条、下次提醒和三个一键记录按钮</string>
+    <string name="widget_records_label">今日记录</string>
+    <string name="widget_records_description">今天每一杯的时间和容量</string>
+    <string name="widget_quick_label">一键记录</string>
+    <string name="widget_quick_description">不打开 App，点一下就记 100 / 200 / 300 ml</string>
+</resources>

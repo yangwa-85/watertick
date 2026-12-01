@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutId="record_water"
+        android:shortcutLongLabel="@string/shortcut_record_long"
+        android:shortcutShortLabel="@string/shortcut_record_short">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetClass="io.github.yangwa85.watertick.MainActivity"
+            android:targetPackage="io.github.yangwa85.watertick">
+            <extra
+                android:name="io.github.yangwa85.watertick.extra.OPEN_RECORD"
+                android:value="true" />
+        </intent>
+    </shortcut>
+</shortcuts>
