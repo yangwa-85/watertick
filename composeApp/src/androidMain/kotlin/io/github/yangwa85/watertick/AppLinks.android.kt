@@ -15,4 +15,4 @@ actual fun openInBrowser(url: String): Boolean = runCatching {
 actual fun appVersion(): String = runCatching {
     val context = AppContextHolder.context
     context.packageManager.getPackageInfo(context.packageName, 0).versionName
-}.getOrNull() ?: "0.3.1-preview"
+}.getOrNull() ?: "1.0.0"

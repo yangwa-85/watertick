@@ -1,9 +1,10 @@
 name: Build and Release
 
-# 每次提交到 main 自动构建并发布新版本；也可在 Actions 页手动触发
+# 提交到 main 只做构建校验；推送 v* 标签（或手动触发）才发布正式版本
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   workflow_dispatch:
 
 permissions:
@@ -86,6 +87,8 @@ jobs:
   release:
     name: Create release
     needs: [ build-android, build-desktop ]
+    # 只有推送 v* 标签或手动触发才发版，普通提交只构建
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Download APK
@@ -107,15 +110,27 @@ jobs:
           mv dist/composeApp-debug.apk "dist/WaterTick-${version}-android.apk"
           mv dist/WaterTick-windows.zip "dist/WaterTick-${version}-windows.zip"
 
+      - name: Resolve release tag
+        id: tag
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            echo "name=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+            echo "label=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=v${{ needs.build-android.outputs.version }}-build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+            echo "label=${{ needs.build-android.outputs.version }} build.${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ needs.build-android.outputs.version }}-build.${{ github.run_number }}
-          name: 喝水时刻 WaterTick ${{ needs.build-android.outputs.version }} (build ${{ github.run_number }})
+          tag_name: ${{ steps.tag.outputs.name }}
+          name: 喝水时刻 WaterTick ${{ steps.tag.outputs.label }}
           body: |
-            自动构建版本（每次提交到 main 自动生成）。
+            喝水时刻 WaterTick ${{ needs.build-android.outputs.version }} · 安卓 + Windows 双端喝水提醒。
 
-            - **WaterTick-*-android.apk**：手机安装包，直接安装即可（覆盖安装数据保留）
+            - **WaterTick-*-android.apk**：手机安装包，直接安装即可（覆盖安装数据保留，签名一致）
             - **WaterTick-*-windows.zip**：电脑便携版，解压后双击 `WaterTick.exe`，自带 Java 运行环境，无需安装
 
             升级说明：手机直接安装新 apk 覆盖旧版本，数据保留；电脑版解压到新目录替换旧目录即可。

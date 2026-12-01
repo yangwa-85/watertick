@@ -13,4 +13,4 @@ actual fun openInBrowser(url: String): Boolean = runCatching {
 }.getOrDefault(false)
 
 /** 与 composeApp/build.gradle.kts 里的 versionName 保持一致 */
-actual fun appVersion(): String = "0.3.1-preview"
+actual fun appVersion(): String = "1.0.0"
