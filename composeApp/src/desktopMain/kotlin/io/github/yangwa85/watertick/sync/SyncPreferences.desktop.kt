@@ -1,6 +1,7 @@
 package io.github.yangwa85.watertick.sync
 
 import java.util.prefs.Preferences
+import kotlinx.serialization.builtins.ListSerializer
 
 actual object SyncPreferences {
     private const val CONFIG_KEY = "config_json"
@@ -9,6 +10,9 @@ actual object SyncPreferences {
     private const val LAST_ERROR_KEY = "last_error"
     private const val HASH_PREFIX = "hash_"
     private const val CONFLICT_KEY = "conflict_notice"
+    private const val DEVICES_KEY = "devices_json"
+    private const val CLOCK_OFFSET_KEY = "clock_offset_ms"
+    private const val REMINDER_PRIORITY_KEY = "reminder_priority"
 
     private val preferences = Preferences.userRoot().node("io/github/yangwa85/watertick/sync")
 
@@ -47,5 +51,35 @@ actual object SyncPreferences {
 
     actual fun writeConflictNotice(message: String?) {
         if (message == null) preferences.remove(CONFLICT_KEY) else preferences.put(CONFLICT_KEY, message)
+    }
+
+    actual fun readDevices(): List<SyncDevice> = runCatching {
+        val raw = preferences.get(DEVICES_KEY, null) ?: return emptyList()
+        SyncJson.decodeFromString(ListSerializer(SyncDevice.serializer()), raw)
+    }.getOrNull().orEmpty()
+
+    actual fun writeDevices(devices: List<SyncDevice>) {
+        preferences.put(
+            DEVICES_KEY,
+            SyncJson.encodeToString(ListSerializer(SyncDevice.serializer()), devices),
+        )
+    }
+
+    actual fun readClockOffsetMs(): Long? =
+        if (preferences.get(CLOCK_OFFSET_KEY, null) != null) {
+            preferences.getLong(CLOCK_OFFSET_KEY, 0L)
+        } else {
+            null
+        }
+
+    actual fun writeClockOffsetMs(offsetMs: Long?) {
+        if (offsetMs == null) preferences.remove(CLOCK_OFFSET_KEY) else preferences.putLong(CLOCK_OFFSET_KEY, offsetMs)
+    }
+
+    actual fun readReminderPriority(): String =
+        preferences.get(REMINDER_PRIORITY_KEY, "auto")
+
+    actual fun writeReminderPriority(value: String) {
+        preferences.put(REMINDER_PRIORITY_KEY, value)
     }
 }

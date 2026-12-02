@@ -4,6 +4,9 @@ import androidx.compose.runtime.Composable
 
 expect object ReminderAlarmScheduler {
     fun scheduleNext(triggerAtEpochMillis: Long?)
+
+    /** 从设备延迟核对：Android 需要再排一次闹钟，桌面端在自己的调度协程里延迟 */
+    fun scheduleDelayedCheck(triggerAtEpochMillis: Long, slotKey: Long)
 }
 
 expect fun canScheduleExactReminders(): Boolean?

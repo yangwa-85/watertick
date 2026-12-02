@@ -18,11 +18,15 @@ class SyncEngine(
         val key = SyncCrypto.deriveKey(config.passphrase)
 
         repeat(MAX_ATTEMPTS) {
-            val remote = when (val fetched = store.fetch()) {
-                is WebDavSyncStore.Fetch.Failure -> return SyncOutcome.Failure(fetched.message)
-                WebDavSyncStore.Fetch.Missing -> null
-                is WebDavSyncStore.Fetch.Ok -> fetched
+            val remoteFetch = store.fetch()
+            val serverDateEpochMs = when (remoteFetch) {
+                is WebDavSyncStore.Fetch.Ok -> remoteFetch.serverDateEpochMs
+                is WebDavSyncStore.Fetch.Missing -> remoteFetch.serverDateEpochMs
+                is WebDavSyncStore.Fetch.Failure -> return SyncOutcome.Failure(remoteFetch.message)
             }
+            // 用服务器 Date 头估算本机时钟偏差，正数表示本机偏慢
+            serverDateEpochMs?.let { SyncPreferences.writeClockOffsetMs(it - now()) }
+            val remote = remoteFetch as? WebDavSyncStore.Fetch.Ok
 
             val remotePayload = remote?.let { file ->
                 val plain = SyncCrypto.decrypt(key, file.bytes)
@@ -41,15 +45,35 @@ class SyncEngine(
             val conflicts = detectConflicts(mergeResult.overwrittenSettings)
 
             val (entries, settings) = repository.syncSnapshot()
-            val payload = SyncPayload(
+            val myDevice = SyncDevice(
                 deviceId = SyncPreferences.readDeviceId(),
+                platform = syncPlatformName(),
+                lastSeenAtEpochMs = now(),
+            )
+            val devices = mergeDevices(
+                SyncPreferences.readDevices(),
+                remotePayload?.devices.orEmpty(),
+                listOf(myDevice),
+            )
+            SyncPreferences.writeDevices(devices)
+            val payload = SyncPayload(
+                deviceId = myDevice.deviceId,
                 producedAtEpochMs = now(),
                 entries = entries,
                 // 设备本地状态（本机开关、今天暂停）不上传，云端保持规范化计划
                 settings = normalizeForCloud(settings),
+                devices = devices,
             )
 
-            if (remotePayload != null && payload.sameContentAs(remotePayload)) {
+            val remoteMine = remotePayload?.devices
+                ?.firstOrNull { it.deviceId == myDevice.deviceId }
+            // 设备列表变化，或本机心跳超过 30 分钟，也要上传一次，其他设备才能看到最新在线状态
+            val devicesDirty = remotePayload == null ||
+                remotePayload.devices.map { it.deviceId }.toSet() != devices.map { it.deviceId }.toSet() ||
+                remoteMine == null ||
+                now() - remoteMine.lastSeenAtEpochMs >= DEVICE_HEARTBEAT_MS
+
+            if (remotePayload != null && payload.sameContentAs(remotePayload) && !devicesDirty) {
                 updateSyncedHashes(payload.settings)
                 return SyncOutcome.Success(
                     uploaded = false,
@@ -136,7 +160,21 @@ class SyncEngine(
         else -> "设置"
     }
 
+    /** 合并设备列表：同一设备取最近在线时间，90 天未出现的自动淘汰 */
+    private fun mergeDevices(vararg groups: List<SyncDevice>): List<SyncDevice> {
+        val cutoff = now() - 90L * 24 * 60 * 60 * 1000
+        return groups.asSequence()
+            .flatten()
+            .filter { it.deviceId.isNotBlank() && it.lastSeenAtEpochMs >= cutoff }
+            .groupBy { it.deviceId }
+            .map { (_, list) -> list.maxBy { it.lastSeenAtEpochMs } }
+            .sortedByDescending { it.lastSeenAtEpochMs }
+            .take(MAX_DEVICES)
+    }
+
     private companion object {
         const val MAX_ATTEMPTS = 3
+        const val MAX_DEVICES = 20
+        const val DEVICE_HEARTBEAT_MS = 30L * 60 * 1000
     }
 }

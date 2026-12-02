@@ -13,9 +13,13 @@ class WebDavSyncStore(private val config: SyncConfig) {
     }
 
     sealed interface Fetch {
-        data class Ok(val bytes: ByteArray, val etag: String?) : Fetch
+        data class Ok(
+            val bytes: ByteArray,
+            val etag: String?,
+            val serverDateEpochMs: Long? = null,
+        ) : Fetch
 
-        data object Missing : Fetch
+        data class Missing(val serverDateEpochMs: Long? = null) : Fetch
 
         data class Failure(val message: String) : Fetch
     }
@@ -38,8 +42,8 @@ class WebDavSyncStore(private val config: SyncConfig) {
             body = null,
         )
         when (response.code) {
-            200 -> Fetch.Ok(response.body, response.etag)
-            404 -> Fetch.Missing
+            200 -> Fetch.Ok(response.body, response.etag, response.serverDateEpochMs)
+            404 -> Fetch.Missing(response.serverDateEpochMs)
             401, 403 -> Fetch.Failure("账号或应用密码不正确")
             else -> Fetch.Failure("读取云端失败（HTTP ${response.code}）")
         }
@@ -57,8 +61,8 @@ class WebDavSyncStore(private val config: SyncConfig) {
             timeoutMs = 5_000,
         )
         when (response.code) {
-            200 -> Fetch.Ok(response.body, response.etag)
-            404 -> Fetch.Missing
+            200 -> Fetch.Ok(response.body, response.etag, response.serverDateEpochMs)
+            404 -> Fetch.Missing(response.serverDateEpochMs)
             401, 403 -> Fetch.Failure("账号或应用密码不正确")
             else -> Fetch.Failure("读取云端失败（HTTP ${response.code}）")
         }

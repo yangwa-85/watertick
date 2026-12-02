@@ -12,12 +12,21 @@ import kotlinx.serialization.json.Json
  * 主题、配饰、通知权限这类和单台设备外观/权限绑定的数据不进同步。
  */
 @Serializable
+data class SyncDevice(
+    val deviceId: String,
+    val platform: String,
+    val lastSeenAtEpochMs: Long,
+)
+
+@Serializable
 data class SyncPayload(
     val formatVersion: Int = 1,
     val deviceId: String,
     val producedAtEpochMs: Long,
     val entries: List<WaterEntryEntity>,
     val settings: List<AppSettingEntity>,
+    /** 参与同步的设备列表，用于展示设备数量和平台；旧版本会忽略该字段 */
+    val devices: List<SyncDevice> = emptyList(),
 ) {
     /** 只比较业务内容，忽略设备与生成时间，用来判断是否真的需要上传 */
     fun sameContentAs(other: SyncPayload): Boolean =
@@ -113,6 +122,8 @@ data class SyncHttpResponse(
     val code: Int,
     val body: ByteArray,
     val etag: String?,
+    /** 服务器响应头 Date，用来估算本机与云端的时间差 */
+    val serverDateEpochMs: Long? = null,
 )
 
 sealed interface SyncOutcome {
@@ -134,6 +145,8 @@ data class SyncUiState(
     val lastSyncAtEpochMs: Long? = null,
     val message: String? = null,
     val conflictNotice: String? = null,
+    val devices: List<SyncDevice> = emptyList(),
+    val clockOffsetMs: Long? = null,
 ) {
     val label: String
         get() = when (phase) {

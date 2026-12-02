@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -52,7 +53,11 @@ import io.github.yangwa85.watertick.sync.SyncPhase
 import io.github.yangwa85.watertick.sync.SyncPreferences
 import io.github.yangwa85.watertick.sync.SyncUiState
 import kotlinx.coroutines.launch
+import io.github.yangwa85.watertick.reminder.ReminderPriority
+import io.github.yangwa85.watertick.sync.SyncDevice
+import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
+import kotlin.math.abs
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 
@@ -69,6 +74,9 @@ fun SyncSettingsScreen(
     val scope = rememberCoroutineScope()
     var config by remember { mutableStateOf(controller.config()) }
     var hint by remember { mutableStateOf<String?>(null) }
+    var reminderPriority by remember {
+        mutableStateOf(ReminderPriority.fromStorage(SyncPreferences.readReminderPriority()))
+    }
     val missing = config.missingField
 
     // 同步结束后用状态卡展示结果，清掉“正在同步…”这类临时提示
@@ -224,6 +232,31 @@ fun SyncSettingsScreen(
 
         item { SyncStatusCard(status = status) }
 
+        item {
+            AppCard(contentPadding = PaddingValues(16.dp)) {
+                Text("提醒主设备", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "同一条提醒只让主设备响。从设备晚 25 秒核对云端标记，主设备离线时仍会补响；两台设备请选择同一策略。",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReminderPriority.entries.forEach { option ->
+                        FilterChip(
+                            selected = reminderPriority == option,
+                            onClick = {
+                                reminderPriority = option
+                                SyncPreferences.writeReminderPriority(option.storageValue)
+                            },
+                            label = { Text(option.label) },
+                        )
+                    }
+                }
+            }
+        }
+
         item { SyncHelpCard() }
     }
 }
@@ -300,6 +333,30 @@ private fun SyncStatusCard(status: SyncUiState) {
             )
         }
         Spacer(Modifier.height(12.dp))
+        val nowMs = Clock.System.now().toEpochMilliseconds()
+        val recentDevices = status.devices.filter {
+            nowMs - it.lastSeenAtEpochMs <= DEVICE_ACTIVE_WINDOW_MS
+        }
+        if (recentDevices.isNotEmpty()) {
+            Text(
+                "近 30 天有 ${recentDevices.size} 台设备同步过 · ${deviceSummary(recentDevices)}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+        status.clockOffsetMs?.let { offset ->
+            Text(
+                clockOffsetLabel(offset),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (abs(offset) > 60_000L) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            Spacer(Modifier.height(4.dp))
+        }
         Text(
             "本机标识 ${SyncPreferences.readDeviceId().take(8)} · 云端文件 ${SyncConfig.FILE_NAME}",
             style = MaterialTheme.typography.labelMedium,
@@ -321,6 +378,26 @@ private fun formatSyncTime(epochMs: Long): String {
     val hour = time.hour.toString().padStart(2, '0')
     val minute = time.minute.toString().padStart(2, '0')
     return "${time.monthNumber}月${time.dayOfMonth}日 $hour:$minute"
+}
+
+private const val DEVICE_ACTIVE_WINDOW_MS = 30L * 24 * 60 * 60 * 1000
+
+private fun deviceSummary(devices: List<SyncDevice>): String =
+    devices.groupingBy {
+        when {
+            it.platform.contains("Windows", ignoreCase = true) -> "Windows"
+            it.platform.contains("Android", ignoreCase = true) -> "Android"
+            else -> it.platform
+        }
+    }.eachCount().entries.joinToString("、") { "${it.key} × ${it.value}" }
+
+private fun clockOffsetLabel(offsetMs: Long): String {
+    val seconds = (abs(offsetMs) + 500) / 1000
+    return when {
+        seconds <= 2 -> "本机时钟与云端一致"
+        offsetMs > 0 -> "本机时钟比云端慢约 $seconds 秒"
+        else -> "本机时钟比云端快约 $seconds 秒"
+    }
 }
 
 @Composable

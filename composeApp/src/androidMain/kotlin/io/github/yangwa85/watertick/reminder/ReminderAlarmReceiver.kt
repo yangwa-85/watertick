@@ -38,6 +38,24 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                     ReminderPlanner.nextTrigger(settings, now, entries, goal) ?: 0L
                 }
 
+                // 错峰：从设备晚 25 秒再核对一次，给主设备留出上传标记的时间
+                val priority = ReminderPriority.fromStorage(SyncPreferences.readReminderPriority())
+                val alreadyDelayed = intent.getBooleanExtra(EXTRA_DELAYED, false)
+                if (settings.enabled && settings.localEnabled &&
+                    !alreadyDelayed && !ReminderPriorityPolicy.isPrimary(priority)
+                ) {
+                    ReminderAlarmScheduler.scheduleDelayedCheck(
+                        triggerAtEpochMillis = nowMs + ReminderPriorityPolicy.SECONDARY_DELAY_MS,
+                        slotKey = plannedTrigger,
+                    )
+                    // 同时把下一轮排上，避免延迟核对那次闹钟被系统丢掉后整条提醒链中断
+                    ReminderAlarmScheduler.scheduleNext(
+                        ReminderPlanner.nextTrigger(settings, now, entries, goal),
+                    )
+                    Log.d(TAG, "defer: ${ReminderPriorityPolicy.SECONDARY_DELAY_MS}ms for primary device")
+                    return@launch
+                }
+
                 // 跨设备去重：本轮提醒已由其他设备弹出时本机跳过。
                 // 只允许一次短超时（约 5 秒）的查询，超时立即回退为正常提醒。
                 var suppressed = false
@@ -110,6 +128,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_TRIGGER = "io.github.yangwa85.watertick.action.REMINDER_TRIGGER"
         const val EXTRA_SLOT_KEY = "slot_key"
+        const val EXTRA_DELAYED = "delayed"
         private const val TAG = "ReminderDedup"
     }
 }

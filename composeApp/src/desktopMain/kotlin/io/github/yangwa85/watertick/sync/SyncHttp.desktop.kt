@@ -34,15 +34,20 @@ actual object SyncHttp {
                 connection.outputStream.use { it.write(body) }
             }
             val code = connection.responseCode
+            val serverDate = connection.getHeaderFieldDate("Date", -1L).takeIf { it > 0 }
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val bytes = stream?.use { it.readBytes() } ?: ByteArray(0)
             return SyncHttpResponse(
                 code = code,
                 body = bytes,
                 etag = connection.getHeaderField("ETag"),
+                serverDateEpochMs = serverDate,
             )
         } finally {
             connection.disconnect()
         }
     }
 }
+
+actual fun syncPlatformName(): String =
+    System.getProperty("os.name").orEmpty().ifBlank { "Windows" }

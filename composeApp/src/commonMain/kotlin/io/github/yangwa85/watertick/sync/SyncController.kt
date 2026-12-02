@@ -68,13 +68,26 @@ class SyncController(
 
     private suspend fun runSync(config: SyncConfig): SyncOutcome {
         if (!config.enabled) {
-            _status.value = SyncUiState(SyncPhase.DISABLED, lastSyncAt(), null, conflictNotice())
+            _status.value = SyncUiState(
+                phase = SyncPhase.DISABLED,
+                lastSyncAtEpochMs = lastSyncAt(),
+                conflictNotice = conflictNotice(),
+                devices = SyncPreferences.readDevices(),
+                clockOffsetMs = SyncPreferences.readClockOffsetMs(),
+            )
             return SyncOutcome.Failure("同步未开启")
         }
         if (!config.isConfigured) {
             val message = "请先填写${config.missingField ?: "同步信息"}"
             SyncPreferences.writeLastError(message)
-            _status.value = SyncUiState(SyncPhase.FAILED, lastSyncAt(), message, conflictNotice())
+            _status.value = SyncUiState(
+                phase = SyncPhase.FAILED,
+                lastSyncAtEpochMs = lastSyncAt(),
+                message = message,
+                conflictNotice = conflictNotice(),
+                devices = SyncPreferences.readDevices(),
+                clockOffsetMs = SyncPreferences.readClockOffsetMs(),
+            )
             return SyncOutcome.Failure(message)
         }
         if (!mutex.tryLock()) {
@@ -92,13 +105,26 @@ class SyncController(
                         conflictNotice(names, at)
                     }
                     SyncPreferences.writeConflictNotice(notice)
-                    _status.value = SyncUiState(SyncPhase.IDLE, at, null, notice)
+                    _status.value = SyncUiState(
+                        phase = SyncPhase.IDLE,
+                        lastSyncAtEpochMs = at,
+                        conflictNotice = notice,
+                        devices = SyncPreferences.readDevices(),
+                        clockOffsetMs = SyncPreferences.readClockOffsetMs(),
+                    )
                     outcome
                 }
 
                 is SyncOutcome.Failure -> {
                     SyncPreferences.writeLastError(outcome.message)
-                    _status.value = SyncUiState(SyncPhase.FAILED, lastSyncAt(), outcome.message, conflictNotice())
+                    _status.value = SyncUiState(
+                        phase = SyncPhase.FAILED,
+                        lastSyncAtEpochMs = lastSyncAt(),
+                        message = outcome.message,
+                        conflictNotice = conflictNotice(),
+                        devices = SyncPreferences.readDevices(),
+                        clockOffsetMs = SyncPreferences.readClockOffsetMs(),
+                    )
                     outcome
                 }
             }
@@ -124,12 +150,35 @@ class SyncController(
 
     private fun loadStatus(): SyncUiState {
         val config = SyncPreferences.readConfig()
-        if (!config.enabled) return SyncUiState(SyncPhase.DISABLED, lastSyncAt(), null, conflictNotice())
+        val devices = SyncPreferences.readDevices()
+        val clockOffsetMs = SyncPreferences.readClockOffsetMs()
+        if (!config.enabled) {
+            return SyncUiState(
+                phase = SyncPhase.DISABLED,
+                lastSyncAtEpochMs = lastSyncAt(),
+                conflictNotice = conflictNotice(),
+                devices = devices,
+                clockOffsetMs = clockOffsetMs,
+            )
+        }
         val error = SyncPreferences.readLastError()
         return if (error != null) {
-            SyncUiState(SyncPhase.FAILED, lastSyncAt(), error, conflictNotice())
+            SyncUiState(
+                phase = SyncPhase.FAILED,
+                lastSyncAtEpochMs = lastSyncAt(),
+                message = error,
+                conflictNotice = conflictNotice(),
+                devices = devices,
+                clockOffsetMs = clockOffsetMs,
+            )
         } else {
-            SyncUiState(SyncPhase.IDLE, lastSyncAt(), null, conflictNotice())
+            SyncUiState(
+                phase = SyncPhase.IDLE,
+                lastSyncAtEpochMs = lastSyncAt(),
+                conflictNotice = conflictNotice(),
+                devices = devices,
+                clockOffsetMs = clockOffsetMs,
+            )
         }
     }
 

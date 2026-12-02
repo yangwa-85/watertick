@@ -42,8 +42,16 @@ actual object ReminderAlarmScheduler {
         }
     }
 
+    /** 桌面端的延迟核对直接在 showReminderNow 里 delay，无需额外排程 */
+    actual fun scheduleDelayedCheck(triggerAtEpochMillis: Long, slotKey: Long) = Unit
+
     private suspend fun showReminderNow() {
         try {
+            // 错峰：从设备晚 25 秒再核对，给主设备留出上传标记的时间
+            val priority = ReminderPriority.fromStorage(SyncPreferences.readReminderPriority())
+            if (!ReminderPriorityPolicy.isPrimary(priority)) {
+                delay(ReminderPriorityPolicy.SECONDARY_DELAY_MS)
+            }
             val repository = AppContainer.repository
             val settings = repository.reminderSettings.first()
             val entries = repository.entries.first()

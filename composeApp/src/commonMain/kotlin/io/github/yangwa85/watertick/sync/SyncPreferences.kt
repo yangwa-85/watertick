@@ -32,6 +32,21 @@ expect object SyncPreferences {
     fun readConflictNotice(): String?
 
     fun writeConflictNotice(message: String?)
+
+    /** 已同步过的设备列表，仅本机缓存，用于展示设备数量和平台 */
+    fun readDevices(): List<SyncDevice>
+
+    fun writeDevices(devices: List<SyncDevice>)
+
+    /** 服务器时间 - 本机时间，正数表示本机偏慢 */
+    fun readClockOffsetMs(): Long?
+
+    fun writeClockOffsetMs(offsetMs: Long?)
+
+    /** 跨设备提醒的主设备策略：auto / desktop / android */
+    fun readReminderPriority(): String
+
+    fun writeReminderPriority(value: String)
 }
 
 @OptIn(ExperimentalUuidApi::class)

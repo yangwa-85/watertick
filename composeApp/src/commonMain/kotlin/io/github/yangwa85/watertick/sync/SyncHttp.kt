@@ -17,3 +17,6 @@ expect object SyncHttp {
         timeoutMs: Int = 20_000,
     ): SyncHttpResponse
 }
+
+/** 设备列表里展示的平台名称 */
+expect fun syncPlatformName(): String

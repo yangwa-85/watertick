@@ -11,6 +11,7 @@ import io.github.yangwa85.watertick.MainActivity
 actual object ReminderAlarmScheduler {
     private const val ALARM_REQUEST_CODE = 4101
     private const val SHOW_REQUEST_CODE = 4102
+    private const val DELAYED_REQUEST_CODE = 4103
 
     actual fun scheduleNext(triggerAtEpochMillis: Long?) {
         val context = AppContextHolder.context
@@ -59,6 +60,40 @@ actual object ReminderAlarmScheduler {
         }
     }
 
+    /** 从设备的延迟核对：排一次独立闹钟，避免覆盖下一轮正常提醒 */
+    actual fun scheduleDelayedCheck(triggerAtEpochMillis: Long, slotKey: Long) {
+        val context = AppContextHolder.context
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = alarmPendingIntent(
+            context = context,
+            slotKey = slotKey,
+            requestCode = DELAYED_REQUEST_CODE,
+            delayed = true,
+        )
+        if (triggerAtEpochMillis <= System.currentTimeMillis()) return
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        if (exactAllowed) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtEpochMillis,
+                    pendingIntent,
+                )
+                return
+            } catch (_: SecurityException) {
+                // 退回非精确闹钟
+            }
+        }
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtEpochMillis,
+                pendingIntent,
+            )
+        }
+    }
+
     /** 点击状态栏闹钟图标时打开应用 */
     private fun showPendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -73,13 +108,19 @@ actual object ReminderAlarmScheduler {
     }
 
     /** 本轮提醒的计划触发时间会作为 extra 传给接收器，用于跨设备提醒去重 */
-    private fun alarmPendingIntent(context: Context, slotKey: Long): PendingIntent {
+    private fun alarmPendingIntent(
+        context: Context,
+        slotKey: Long,
+        requestCode: Int = ALARM_REQUEST_CODE,
+        delayed: Boolean = false,
+    ): PendingIntent {
         val intent = Intent(context, ReminderAlarmReceiver::class.java)
             .setAction(ReminderAlarmReceiver.ACTION_TRIGGER)
             .putExtra(ReminderAlarmReceiver.EXTRA_SLOT_KEY, slotKey)
+            .putExtra(ReminderAlarmReceiver.EXTRA_DELAYED, delayed)
         return PendingIntent.getBroadcast(
             context,
-            ALARM_REQUEST_CODE,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
