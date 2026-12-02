@@ -137,4 +137,6 @@ actual fun openReminderChannelSettings(): Boolean = false
 
 actual fun openAutoStartSettings(): Boolean = false
 
+actual fun reminderPermissionSettingsSupported(): Boolean = false
+
 actual fun openBatteryOptimizationSettings() = Unit

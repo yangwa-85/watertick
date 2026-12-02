@@ -40,3 +40,6 @@ expect fun openBatteryOptimizationSettings()
 
 /** 打开国产 ROM 的自启动/后台运行管理页；返回是否成功打开 */
 expect fun openAutoStartSettings(): Boolean
+
+/** 当前平台是否提供系统级提醒权限设置入口；桌面端没有，相关按钮需禁用 */
+expect fun reminderPermissionSettingsSupported(): Boolean

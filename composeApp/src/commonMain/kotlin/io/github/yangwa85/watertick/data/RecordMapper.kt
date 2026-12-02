@@ -31,6 +31,7 @@ fun WaterEntryEntity.toDrinkRecord(
         drink = drinkType,
         amountMl = amountMl,
         occurredAt = occurredAt,
+        createdAt = createdAt,
         source = source,
         dayOffset = dayOffset,
     )

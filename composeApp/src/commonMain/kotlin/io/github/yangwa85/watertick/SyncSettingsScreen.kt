@@ -173,8 +173,16 @@ fun SyncSettingsScreen(
                 Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = {
-                        controller.saveConfig(config)
-                        hint = if (missing == null) "正在同步…" else "还差：$missing"
+                        // 首次配置时用户常常忘记打开开关，保存即视为要启用同步
+                        val autoEnabled = !config.enabled
+                        val next = if (autoEnabled) config.copy(enabled = true) else config
+                        config = next
+                        controller.saveConfig(next)
+                        hint = when {
+                            missing != null -> "还差：$missing"
+                            autoEnabled -> "已自动开启同步，正在同步…"
+                            else -> "正在同步…"
+                        }
                     },
                     modifier = Modifier.fillMaxWidth().height(46.dp),
                     shape = RoundedCornerShape(14.dp),

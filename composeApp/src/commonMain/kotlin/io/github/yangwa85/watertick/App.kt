@@ -205,7 +205,9 @@ fun App(
             showAddRecord = true
         }
 
-        fun addRecord(draft: RecordDraft) {
+        var pendingRecordDraft by remember { mutableStateOf<RecordDraft?>(null) }
+
+        fun commitRecord(draft: RecordDraft, markedBackfill: Boolean) {
             val recordToEdit = editingRecord
             showAddRecord = false
             editingRecord = null
@@ -243,6 +245,7 @@ fun App(
                             amountMl = draft.amountMl,
                             drinkType = draft.drink,
                             occurredAt = draft.occurredAt,
+                            source = if (markedBackfill) "补记" else "本机",
                         )
                         val result = snackbarHostState.showSnackbar(
                             message = "已记录 ${draft.amountMl} ml · ${draft.timeLabel}",
@@ -259,6 +262,18 @@ fun App(
                     snackbarHostState.showSnackbar("记录保存失败，请重试")
                 }
             }
+        }
+
+        fun addRecord(draft: RecordDraft) {
+            // 编辑旧记录不询问；新增时，大水量或时间明显偏早都先确认一次
+            if (editingRecord == null) {
+                val elapsed = Clock.System.now().toEpochMilliseconds() - draft.occurredAt
+                if (draft.amountMl >= 500 || elapsed > 30 * 60_000L) {
+                    pendingRecordDraft = draft
+                    return
+                }
+            }
+            commitRecord(draft, markedBackfill = false)
         }
 
         fun deleteRecord(record: DrinkRecord) {
@@ -474,6 +489,45 @@ fun App(
                         }
                     }
                 }
+            }
+
+            pendingRecordDraft?.let { draft ->
+                val isLarge = draft.amountMl >= 500
+                AlertDialog(
+                    onDismissRequest = { pendingRecordDraft = null },
+                    title = {
+                        Text(if (isLarge) "这次喝水怎么记？" else "这条是补记吗？")
+                    },
+                    text = {
+                        Text(
+                            if (isLarge) {
+                                "记录 ${draft.amountMl} ml。一次喝完和分几次补记，节奏分析的判断不一样。"
+                            } else {
+                                "记录时间早于现在。如果是补记之前喝的，节奏分析会跳过这一条，避免误判。"
+                            },
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                pendingRecordDraft = null
+                                commitRecord(draft, markedBackfill = false)
+                            },
+                        ) {
+                            Text("一次喝完")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(
+                            onClick = {
+                                pendingRecordDraft = null
+                                commitRecord(draft, markedBackfill = true)
+                            },
+                        ) {
+                            Text("分几次补记")
+                        }
+                    },
+                )
             }
 
             if (showReminderRecord) {

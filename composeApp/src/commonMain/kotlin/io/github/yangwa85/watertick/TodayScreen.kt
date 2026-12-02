@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -80,6 +81,9 @@ import kotlinx.datetime.toLocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import io.github.yangwa85.watertick.analysis.PacingEntry
+import io.github.yangwa85.watertick.analysis.PacingTipLimiter
+import io.github.yangwa85.watertick.analysis.WaterPacing
 import io.github.yangwa85.watertick.reminder.DrinkingPlan
 import io.github.yangwa85.watertick.reminder.ReminderMode
 import io.github.yangwa85.watertick.reminder.ReminderSettings
@@ -110,7 +114,41 @@ fun TodayScreen(
     val nextReminderLabel = remember(nextReminderAtEpochMillis) {
         formatNextReminderForHome(nextReminderAtEpochMillis)
     }
-    val tip = smartTip(total = total, goal = goal, settings = reminderSettings, now = now)
+    val todayPacingEntries = todayRecords.map { it.toPacingEntry() }
+    val historyPacingEntries = records.filter { it.dayOffset in 1..14 }.map { it.toPacingEntry() }
+    val pacingSuggestion = run {
+        val nowMinutes = now.hour * 60 + now.minute
+        val nowMillis = Clock.System.now().toEpochMilliseconds()
+        WaterPacing.suggest(
+            entries = todayPacingEntries,
+            history = historyPacingEntries,
+            goalMl = goal,
+            nowMillis = nowMillis,
+            nowMinutes = nowMinutes,
+            noonMillis = nowMillis - (nowMinutes - 12 * 60) * 60_000L,
+            activeStartMinutes = reminderSettings.activeStartMinutes,
+            activeEndMinutes = reminderSettings.activeEndMinutes,
+        )
+    }
+    // 节奏建议限频：每天最多 3 条，同类型 90 分钟内不重复
+    var shownPacingTip by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(pacingSuggestion, now.date) {
+        val suggestion = pacingSuggestion
+        if (suggestion == null) {
+            shownPacingTip = null
+            return@LaunchedEffect
+        }
+        val nowMillis = Clock.System.now().toEpochMilliseconds()
+        val todayKey = now.date.toString()
+        if (PacingTipLimiter.shouldShow(suggestion.kind, nowMillis, todayKey)) {
+            PacingTipLimiter.record(suggestion.kind, nowMillis, todayKey)
+            shownPacingTip = suggestion.message
+        } else {
+            shownPacingTip = null
+        }
+    }
+    val tip = shownPacingTip
+        ?: smartTip(total = total, goal = goal, settings = reminderSettings, now = now)
 
     // 沉浸式：只有顶部的日期行给状态栏让位，背景和水杯一直画到屏幕最上面
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -164,6 +202,17 @@ fun TodayScreen(
                         modifier = Modifier.weight(0.95f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
+                        if (todayPacingEntries.isNotEmpty()) {
+                            EnterFromBottom(index = 2) {
+                                TodayPacingChart(
+                                    entries = todayPacingEntries,
+                                    goalMl = goal,
+                                    startMinutes = reminderSettings.activeStartMinutes,
+                                    endMinutes = reminderSettings.activeEndMinutes,
+                                    nowMinutes = now.hour * 60 + now.minute,
+                                )
+                            }
+                        }
                         EnterFromBottom(index = 2) {
                             TodayRecords(
                                 records = todayRecords,
@@ -199,6 +248,19 @@ fun TodayScreen(
                         tip = tip,
                         onOpenReminder = onOpenReminder,
                     )
+                }
+            }
+            if (todayPacingEntries.isNotEmpty()) {
+                item {
+                    EnterFromBottom(index = 2) {
+                        TodayPacingChart(
+                            entries = todayPacingEntries,
+                            goalMl = goal,
+                            startMinutes = reminderSettings.activeStartMinutes,
+                            endMinutes = reminderSettings.activeEndMinutes,
+                            nowMinutes = now.hour * 60 + now.minute,
+                        )
+                    }
                 }
             }
             // 今日记录由固定在底部的抽屉承载，上拉即可拉出完整记录页面
@@ -377,8 +439,10 @@ private fun WaterDisplay(
     // 整个 Canvas 每帧都会新建 Path / Brush 渐变，高频重绘是桌面端内存增长的主因
     var wavePhase by remember { mutableStateOf(0f) }
     var bubblePhase by remember { mutableStateOf(0f) }
-    LaunchedEffect(WindowVisibility.isVisible) {
-        if (!WindowVisibility.isVisible) return@LaunchedEffect
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(WindowVisibility.isVisible, windowInfo.isWindowFocused) {
+        // 收进托盘或切到别的应用时停止重绘，回来再继续
+        if (!WindowVisibility.isVisible || !windowInfo.isWindowFocused) return@LaunchedEffect
         while (true) {
             // 10fps 足够表现缓慢漂移；收进托盘后 LaunchedEffect 取消，彻底停止重绘
             delay(100)
@@ -1482,6 +1546,19 @@ private fun DailyStatusStrip(
 /**
  * 根据进度、时段和提醒间隔给一句建议
  */
+private fun DrinkRecord.toPacingEntry(): PacingEntry {
+    val local = Instant.fromEpochMilliseconds(occurredAt)
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+    return PacingEntry(
+        occurredAt = occurredAt,
+        createdAt = createdAt,
+        amountMl = amountMl,
+        dayOffset = dayOffset,
+        minuteOfDay = local.hour * 60 + local.minute,
+        markedBackfill = source == "补记",
+    )
+}
+
 private fun smartTip(
     total: Int,
     goal: Int,

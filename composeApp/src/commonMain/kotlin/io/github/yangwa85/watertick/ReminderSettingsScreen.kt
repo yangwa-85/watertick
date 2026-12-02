@@ -57,6 +57,7 @@ import io.github.yangwa85.watertick.reminder.openAutoStartSettings
 import io.github.yangwa85.watertick.reminder.openBatteryOptimizationSettings
 import io.github.yangwa85.watertick.reminder.openReminderChannelSettings
 import io.github.yangwa85.watertick.reminder.openReminderNotificationSettings
+import io.github.yangwa85.watertick.reminder.reminderPermissionSettingsSupported
 import io.github.yangwa85.watertick.reminder.requestExactReminderPermission
 import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
@@ -1320,6 +1321,7 @@ private fun PermissionCheckSection(
     onOpenNotificationSettings: () -> Unit,
     onRequestExactPermission: () -> Unit,
 ) {
+    val systemSettingsAvailable = reminderPermissionSettingsSupported()
     var refreshTick by rememberSaveable { mutableStateOf(0) }
     val check by produceState<ReminderPermissionCheck?>(
         initialValue = null,
@@ -1428,12 +1430,19 @@ private fun PermissionCheckSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("自启动 / 后台运行", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "国产手机需手动允许，否则锁屏后提醒可能被拦截",
+                            if (systemSettingsAvailable) {
+                                "国产手机需手动允许，否则锁屏后提醒可能被拦截"
+                            } else {
+                                "桌面端无需设置，提醒由托盘和弹窗接管"
+                            },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    TextButton(onClick = { openAutoStartSettings() }) {
+                    TextButton(
+                        onClick = { openAutoStartSettings() },
+                        enabled = systemSettingsAvailable,
+                    ) {
                         Text("去设置")
                     }
                 }
@@ -1442,7 +1451,10 @@ private fun PermissionCheckSection(
                 }
 
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                OutlinedButton(onClick = onOpenNotificationSettings) {
+                OutlinedButton(
+                    onClick = onOpenNotificationSettings,
+                    enabled = systemSettingsAvailable,
+                ) {
                     Text("打开系统通知设置")
                 }
                 Text(

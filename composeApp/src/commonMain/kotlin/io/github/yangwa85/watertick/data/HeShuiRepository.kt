@@ -60,6 +60,7 @@ class HeShuiRepository(private val database: HeShuiDatabase) {
         amountMl: Int,
         drinkType: String,
         occurredAt: Long,
+        source: String = "本机",
     ): WaterEntryEntity {
         val now = Clock.System.now().toEpochMilliseconds()
         val entry = WaterEntryEntity(
@@ -69,7 +70,7 @@ class HeShuiRepository(private val database: HeShuiDatabase) {
             occurredAt = occurredAt,
             createdAt = now,
             updatedAt = now,
-            source = "本机",
+            source = source,
         )
         waterEntryDao.upsert(entry)
         signalLocalChange()

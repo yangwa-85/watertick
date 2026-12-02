@@ -31,8 +31,8 @@ fun ReminderOverlayWindow(
     message: String,
     onDismiss: () -> Unit,
 ) {
-    if (!visible) return
-
+    // 窗口只创建一次，用 visible 控制显隐：反复创建/销毁全屏透明窗口
+    // 会让 Skiko 的显卡表面不断累积，长期驻留托盘时内存会涨到 1GB 上下。
     val repository = AppContainer.repository
     val entries by repository.entries.collectAsState(initial = emptyList())
     val dailyGoal by repository.dailyGoal.collectAsState(initial = DEFAULT_DAILY_GOAL_ML)
@@ -50,6 +50,7 @@ fun ReminderOverlayWindow(
 
     Window(
         onCloseRequest = onDismiss,
+        visible = visible,
         transparent = true,
         undecorated = true,
         resizable = false,
@@ -70,7 +71,8 @@ fun ReminderOverlayWindow(
         // AWT 层面再抢一次前台：alwaysOnTop 只保证 Z 序，toFront/requestFocus
         // 才让窗口拿到焦点（弹出瞬间就能直接点水量，不用先点一下窗口）
         val awtWindow = window
-        LaunchedEffect(Unit) {
+        LaunchedEffect(visible) {
+            if (!visible) return@LaunchedEffect
             awtWindow.isAlwaysOnTop = true
             awtWindow.toFront()
             awtWindow.requestFocus()

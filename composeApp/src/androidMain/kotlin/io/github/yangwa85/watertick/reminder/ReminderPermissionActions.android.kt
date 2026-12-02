@@ -113,3 +113,5 @@ actual fun openReminderChannelSettings(): Boolean {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     return runCatching { context.startActivity(intent) }.isSuccess
 }
+
+actual fun reminderPermissionSettingsSupported(): Boolean = true

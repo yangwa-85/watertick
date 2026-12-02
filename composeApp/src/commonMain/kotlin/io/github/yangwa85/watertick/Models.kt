@@ -20,6 +20,7 @@ data class DrinkRecord(
     val drink: String,
     val amountMl: Int,
     val occurredAt: Long,
+    val createdAt: Long = occurredAt,
     val source: String = "本机",
     val dayOffset: Int = 0,
 )
