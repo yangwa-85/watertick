@@ -51,14 +51,14 @@ if ($SkipInstaller) {
     # 注意不能省掉这一步：app 目录是 jpackage 的中间产物，
     # 不重新生成就 robocopy 的话，同步出去的永远是上一次编译的 jar。
     Write-Host "==> 生成应用镜像（createDistributable，跳过打 exe）" -ForegroundColor Cyan
-    & .\gradlew.bat :composeApp:createDistributable --console=plain
+    & .\gradlew.bat :composeApp:createDistributable --offline --no-configuration-cache --console=plain
     if ($LASTEXITCODE -ne 0) {
         Write-Host "构建失败，exit=$LASTEXITCODE" -ForegroundColor Red
         exit $LASTEXITCODE
     }
 } else {
     Write-Host "==> 打包安装包（jpackage，约 1 分钟）" -ForegroundColor Cyan
-    & .\gradlew.bat :composeApp:packageDistributionForCurrentOS --console=plain
+    & .\gradlew.bat :composeApp:packageDistributionForCurrentOS --offline --no-configuration-cache --console=plain
     if ($LASTEXITCODE -ne 0) {
         Write-Host "打包失败，exit=$LASTEXITCODE" -ForegroundColor Red
         exit $LASTEXITCODE

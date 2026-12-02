@@ -5,241 +5,284 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>喝水时刻 WaterTick · 安卓 + Windows 双端喝水提醒</title>
 <meta name="description" content="喝水时刻 WaterTick：手机与电脑双端喝水提醒，谁先提醒另一台自动跳过；记录通过你自己的坚果云加密同步；免费、无广告。">
+<link rel="canonical" href="https://yangwa-85.github.io/watertick/">
+<meta name="theme-color" content="#fafaf8">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="喝水时刻 WaterTick">
+<meta property="og:title" content="喝水时刻 WaterTick · 安卓 + Windows 双端喝水提醒">
+<meta property="og:description" content="上班电脑提醒，下班手机接手，同一轮只响一次。记录通过你自己的坚果云端到端加密同步，免费、无广告。">
+<meta property="og:url" content="https://yangwa-85.github.io/watertick/">
+<meta property="og:image" content="https://yangwa-85.github.io/watertick/assets/shot-home.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%230b7191'/%3E%3Cpath d='M34,40 L74,40 L70.5,72 Q70,78 64,78 L44,78 Q38,78 37.5,72 Z' fill='%23d9f6ff' fill-opacity='.9'/%3E%3C/svg%3E">
 <style>
   :root{
-    --bg:#f3f7f8;
-    --panel:#ffffff;
-    --ink:#12313a;
-    --muted:#5a7580;
-    --line:rgba(16,74,92,.12);
-    --primary:#0b7fa8;
-    --primary-deep:#076885;
-    --accent:#2ab3d4;
-    --mint:#1f9d8b;
-    --warn:#c2683f;
-    --radius:22px;
-    --shadow:0 18px 44px -22px rgba(9,58,73,.35);
-    --shadow-soft:0 10px 30px -18px rgba(9,58,73,.28);
+    --paper:#fafaf8;
+    --paper-2:#f1f1ee;
+    --ink:#141816;
+    --ink-2:#414744;
+    --muted:#737975;
+    --line:rgba(20,24,22,.13);
+    --line-strong:rgba(20,24,22,.26);
+    --water:#0f6b7a;
+    --water-deep:#0c4d57;
+    --amber:#b4731f;
+    --display:"Source Han Serif SC","Noto Serif CJK SC","Songti SC",STSong,SimSun,serif;
+    --body:"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif;
   }
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{
     margin:0;
-    background:
-      radial-gradient(900px 520px at 12% -8%, #e4f2f6 0%, rgba(228,242,246,0) 60%),
-      radial-gradient(760px 460px at 92% 4%, #eaf6f3 0%, rgba(234,246,243,0) 62%),
-      var(--bg);
+    background:var(--paper);
     color:var(--ink);
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
-    line-height:1.65;
+    font-family:var(--body);
+    font-size:16px;
+    line-height:1.75;
     -webkit-font-smoothing:antialiased;
   }
   a{color:inherit}
-  .wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+  img{display:block;max-width:100%}
+  .wrap{max-width:1160px;margin:0 auto;padding:0 28px}
+  .skip{position:absolute;left:-9999px;top:0;background:var(--ink);color:#fff;padding:10px 16px;border-radius:0 0 8px 0;z-index:99}
+  .skip:focus{left:0}
+  :focus-visible{outline:2px solid var(--water);outline-offset:3px}
+
   /* ---------- 顶栏 ---------- */
-  header{padding:22px 0 6px}
-  .nav{display:flex;align-items:center;gap:14px}
-  .brand{display:flex;align-items:center;gap:11px;font-weight:700;letter-spacing:.2px;text-decoration:none}
+  .site-head{
+    position:sticky;top:0;z-index:20;
+    background:rgba(250,250,248,.82);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid transparent;
+    transition:border-color .2s ease;
+  }
+  .site-head.scrolled{border-bottom-color:var(--line)}
+  .head-inner{display:flex;align-items:center;gap:26px;height:66px}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-weight:700;letter-spacing:.01em}
   .brand svg{display:block}
-  .brand small{font-weight:500;color:var(--muted);font-size:12px;letter-spacing:.4px}
-  .nav .spacer{flex:1}
-  .nav a.ghost{
-    text-decoration:none;font-size:14px;color:var(--muted);
-    padding:8px 14px;border-radius:50px;border:1px solid transparent;
-    transition:.18s ease;
+  .brand em{font-style:normal;font-family:var(--display);font-weight:600;font-size:17px}
+  .brand small{color:var(--muted);font-size:12px;letter-spacing:.06em;font-weight:500}
+  .head-nav{display:flex;gap:24px;margin-left:auto;font-size:14px}
+  .head-nav a{text-decoration:none;color:var(--ink-2);border-bottom:1px solid transparent;padding-bottom:2px;transition:color .18s ease,border-color .18s ease}
+  .head-nav a:hover{color:var(--water-deep);border-bottom-color:var(--water)}
+  .head-gh{
+    display:inline-flex;align-items:center;gap:8px;text-decoration:none;
+    font-size:14px;font-weight:600;color:var(--ink);
+    border:1px solid var(--line-strong);border-radius:999px;padding:7px 15px;
+    transition:background .18s ease,border-color .18s ease;
   }
-  .nav a.ghost:hover{color:var(--primary-deep);border-color:var(--line);background:rgba(255,255,255,.7)}
+  .head-gh:hover{background:#fff;border-color:var(--water)}
+  .lang-btn{
+    font:inherit;font-size:13px;font-weight:600;color:var(--ink-2);line-height:1;
+    background:transparent;border:1px solid var(--line-strong);border-radius:999px;
+    padding:7px 13px;cursor:pointer;transition:color .18s ease,border-color .18s ease,background .18s ease;
+  }
+  .lang-btn:hover{color:var(--water-deep);border-color:var(--water);background:#fff}
+
   /* ---------- Hero ---------- */
-  .hero{padding:54px 0 10px;position:relative}
-  .hero-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:44px;align-items:center}
-  .eyebrow{
-    display:inline-flex;align-items:center;gap:8px;
-    font-size:13px;color:var(--primary-deep);font-weight:600;
-    background:rgba(11,127,168,.09);
-    border:1px solid rgba(11,127,168,.16);
-    padding:6px 13px;border-radius:50px;letter-spacing:.3px;
+  .hero{padding:96px 0 56px;position:relative;overflow:hidden}
+  .hero::before{
+    content:"";position:absolute;inset:-180px -10% auto auto;width:640px;height:640px;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, rgba(15,107,122,.10), rgba(15,107,122,0) 68%);
+    pointer-events:none;
   }
-  .eyebrow .dot{width:6px;height:6px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px rgba(31,157,139,.14)}
+  .hero-grid{
+    display:grid;
+    grid-template-columns:minmax(0,1.18fr) minmax(280px,328px);
+    gap:clamp(44px,7vw,116px);
+    align-items:center;
+    position:relative;
+  }
+  .kicker{font-size:14px;color:var(--water-deep);font-weight:600;margin:0 0 22px;letter-spacing:.02em}
   h1{
-    font-size:clamp(34px,5.4vw,57px);
-    line-height:1.12;margin:20px 0 14px;letter-spacing:-1px;font-weight:800;
+    font-family:var(--display);
+    font-weight:500;
+    font-size:clamp(40px,5vw,66px);
+    line-height:1.26;
+    letter-spacing:.022em;
+    margin:0 0 26px;
   }
-  h1 .thin{color:var(--primary);font-weight:800}
-  .lede{font-size:clamp(15px,1.6vw,17.5px);color:#3f5a64;max-width:33em;margin:0 0 26px}
-  .lede b{color:var(--ink)}
-  .cta{display:flex;flex-wrap:wrap;gap:13px;align-items:center}
+  h1 span{display:block;color:var(--water-deep)}
+  .lede{font-size:clamp(15px,1.35vw,17px);color:var(--ink-2);max-width:30em;margin:0 0 36px}
+  .lede strong{color:var(--ink);font-weight:600}
+  .actions{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
   .btn{
     display:inline-flex;align-items:center;gap:10px;
-    padding:13px 22px;border-radius:14px;font-weight:700;font-size:15px;
+    padding:13px 24px;border-radius:999px;font-size:15px;font-weight:600;
     text-decoration:none;border:1px solid transparent;
-    transition:transform .16s ease, box-shadow .2s ease, background .2s ease;
+    transition:transform .18s ease,box-shadow .2s ease,background .2s ease,border-color .2s ease;
   }
-  .btn:hover{transform:translateY(-2px)}
-  .btn.primary{
-    background:linear-gradient(140deg,#0c8bb6 0%,#0a7093 55%,#08607e 100%);
-    color:#fff;box-shadow:0 16px 30px -14px rgba(10,112,147,.6);
+  .btn:hover{transform:translateY(-1px)}
+  .btn-solid{background:var(--water-deep);color:#fff;box-shadow:0 10px 24px -12px rgba(12,77,87,.6)}
+  .btn-solid:hover{background:#093f48;box-shadow:0 14px 28px -12px rgba(12,77,87,.65)}
+  .btn-line{background:transparent;color:var(--water-deep);border-color:var(--line-strong)}
+  .btn-line:hover{background:#fff;border-color:var(--water)}
+  .fineprint{margin:18px 0 0;font-size:13px;color:var(--muted)}
+
+  .hero-shot{position:relative;justify-self:center}
+
+  /* 手机边框 */
+  .phone{
+    margin:0;border-radius:40px;padding:9px;background:#161b19;
+    box-shadow:0 30px 60px -30px rgba(20,24,22,.5),0 2px 0 rgba(255,255,255,.25) inset;
   }
-  .btn.primary:hover{box-shadow:0 20px 36px -14px rgba(10,112,147,.66)}
-  .btn.secondary{
-    background:rgba(255,255,255,.88);color:var(--primary-deep);
-    border-color:rgba(11,127,168,.22);box-shadow:var(--shadow-soft);
+  .phone img{
+    width:100%;height:auto;aspect-ratio:9/19.5;object-fit:cover;object-position:top center;
+    border-radius:32px;background:#fff;
   }
-  .btn.secondary:hover{background:#fff}
-  .btn svg{flex:none}
-  .cta-note{font-size:12.5px;color:var(--muted);margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 16px}
-  .cta-note span{display:inline-flex;align-items:center;gap:6px}
-  .cta-note i{width:5px;height:5px;border-radius:50%;background:var(--mint);display:inline-block}
-  /* Hero 右侧：应用图标 + 浮动标签 */
-  .hero-visual{position:relative;display:flex;justify-content:center;align-items:center}
-  .hero-icon{
-    width:min(300px,70vw);height:auto;border-radius:34px;
-    transform:rotate(-2.4deg);
-    filter:drop-shadow(0 34px 46px rgba(8,78,104,.42));
-  }
-  .float-tag{
-    position:absolute;background:rgba(255,255,255,.94);border:1px solid var(--line);
-    border-radius:14px;padding:10px 14px;font-size:13px;font-weight:600;
-    box-shadow:var(--shadow-soft);display:flex;align-items:center;gap:8px;color:var(--ink);
-  }
-  .float-tag.t1{top:6%;right:2%;transform:rotate(1.5deg)}
-  .float-tag.t2{bottom:9%;left:0;transform:rotate(-1.2deg)}
-  .float-tag em{font-style:normal;color:var(--primary);font-weight:800}
-  /* ---------- 截图长廊 ---------- */
-  .shots{padding:40px 0 6px}
-  .shots h2{font-size:14px;letter-spacing:.14em;color:var(--muted);font-weight:700;margin:0 0 16px;text-transform:uppercase}
-  .rail{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:end}
-  .shot{
-    background:var(--panel);border:1px solid var(--line);border-radius:18px;
-    padding:9px;box-shadow:var(--shadow-soft);overflow:hidden;
-    transition:transform .2s ease, box-shadow .2s ease;
-  }
-  .shot:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
-  .shot img{width:100%;display:block;border-radius:12px}
-  .shot-wide{margin-top:16px}
-  .shot-wide img{width:100%;display:block;border-radius:12px}
-  .shot-caption{
-    font-size:12.5px;color:var(--muted);margin:8px 2px 0;
-    display:flex;align-items:center;gap:7px;
-  }
-  .shot-caption i{width:5px;height:5px;border-radius:50%;background:var(--mint);flex:none}
+
+  /* ---------- 事实条 ---------- */
+  .facts{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:44px}
+  .facts dl{display:grid;grid-template-columns:repeat(4,1fr);margin:0}
+  .facts div{padding:22px 24px;border-left:1px solid var(--line)}
+  .facts div:first-child{border-left:0;padding-left:0}
+  .facts dt{font-family:var(--display);font-size:26px;line-height:1.2;color:var(--amber);margin-bottom:2px}
+  .facts dd{margin:0;font-size:13px;color:var(--muted)}
+
   /* ---------- 通用分节 ---------- */
-  section{padding:52px 0}
-  .sec-head{max-width:44em;margin-bottom:30px}
-  .sec-head h2{font-size:clamp(24px,3.2vw,32px);margin:0 0 10px;letter-spacing:-.5px}
-  .sec-head p{margin:0;color:var(--muted)}
-  /* ---------- 功能卡 ---------- */
-  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-  .card{
-    background:rgba(255,255,255,.86);border:1px solid var(--line);border-radius:var(--radius);
-    padding:26px 26px 24px;box-shadow:var(--shadow-soft);position:relative;overflow:hidden;
+  section{padding:78px 0 0}
+  .sec-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:end;border-top:1px solid var(--line);padding-top:22px;margin-bottom:40px}
+  .sec-head h2{font-family:var(--display);font-weight:600;font-size:clamp(26px,3vw,38px);line-height:1.28;margin:0;letter-spacing:.01em}
+  .sec-head p{margin:0;color:var(--muted);font-size:15px;max-width:34em;justify-self:end}
+
+  /* ---------- 截图 ---------- */
+  .shots{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(18px,3vw,40px);align-items:start}
+  .shot figure{margin:0}
+  .shot .phone{padding:7px;border-radius:32px}
+  .shot .phone img{border-radius:25px}
+  .shot figcaption{font-size:13px;color:var(--muted);margin-top:14px;padding-left:2px}
+  .shot figcaption b{display:block;color:var(--ink);font-weight:600;font-size:14px;margin-bottom:1px}
+  .desktop-shot{margin-top:52px}
+  .browser{
+    border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#fff;
+    box-shadow:0 34px 60px -38px rgba(20,24,22,.5);
   }
-  .card::before{
-    content:"";position:absolute;right:-40px;top:-40px;width:130px;height:130px;border-radius:50%;
-    background:radial-gradient(circle, rgba(42,179,212,.13), rgba(42,179,212,0) 70%);
+  .browser img{width:100%;height:auto;aspect-ratio:1260/620;object-fit:cover;object-position:top center}
+  .desktop-shot figcaption{font-size:13px;color:var(--muted);margin-top:12px}
+
+  /* ---------- 功能清单 ---------- */
+  .ledger{border-top:1px solid var(--line)}
+  .ledger .row{
+    display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.6fr);
+    gap:32px;padding:26px 0;border-bottom:1px solid var(--line);
   }
-  .card .ico{
-    width:44px;height:44px;border-radius:13px;display:grid;place-items:center;
-    background:linear-gradient(150deg,#e2f4f8,#d3ecf2);color:var(--primary-deep);
-    margin-bottom:16px;
+  .ledger dt{font-family:var(--display);font-size:21px;font-weight:600;line-height:1.4;margin:0}
+  .ledger dt small{display:block;font-family:var(--body);font-size:12px;font-weight:500;color:var(--water);letter-spacing:.06em;margin-top:4px}
+  .ledger dd{margin:0;color:var(--ink-2);font-size:15px;max-width:44em}
+
+  /* ---------- 同步三步 ---------- */
+  .sync-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(260px,340px);gap:clamp(30px,5vw,72px);align-items:start}
+  .steps{display:grid;gap:0;border-top:1px solid var(--line)}
+  .step{display:grid;grid-template-columns:56px minmax(0,1fr);gap:20px;padding:26px 0;border-bottom:1px solid var(--line)}
+  .step .n{
+    font-family:var(--display);font-size:30px;line-height:1;color:var(--water);
+    border-right:1px solid var(--line);padding-right:16px;align-self:start;margin-top:4px;
   }
-  .card h3{margin:0 0 8px;font-size:17.5px;letter-spacing:-.2px}
-  .card p{margin:0;color:#47636e;font-size:14.5px}
-  .card .tag{
-    display:inline-block;margin-top:14px;font-size:12px;font-weight:700;color:var(--primary-deep);
-    background:rgba(11,127,168,.08);border:1px solid rgba(11,127,168,.14);
-    padding:3px 10px;border-radius:50px;
-  }
-  /* ---------- 三步 ---------- */
-  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
-  .step{
-    background:rgba(255,255,255,.7);border:1px dashed rgba(11,127,168,.28);
-    border-radius:var(--radius);padding:24px;
-  }
-  .step .num{
-    width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
-    font-weight:800;font-size:14px;color:#fff;background:linear-gradient(140deg,#0c8bb6,#08607e);
-    margin-bottom:14px;
-  }
-  .step h3{margin:0 0 6px;font-size:16px}
-  .step p{margin:0;color:var(--muted);font-size:14px}
+  .step h3{margin:0 0 6px;font-size:16.5px;font-weight:600}
+  .step p{margin:0;color:var(--ink-2);font-size:14.5px}
+  .step code{background:rgba(15,107,122,.09);color:var(--water-deep);padding:1px 6px;border-radius:5px;font-size:13px}
+  .sync-note{margin:22px 0 0;font-size:13px;color:var(--muted)}
+  .sync-grid .phone{width:100%;max-width:320px;justify-self:center}
+  .sync-grid figcaption{font-size:13px;color:var(--muted);margin-top:14px;text-align:center}
+
   /* ---------- FAQ ---------- */
-  .faq{display:grid;gap:12px}
-  details{
-    background:rgba(255,255,255,.86);border:1px solid var(--line);border-radius:16px;
-    padding:18px 22px;box-shadow:0 6px 18px -16px rgba(9,58,73,.4);
-  }
-  details[open]{border-color:rgba(11,127,168,.28)}
+  .faq{border-top:1px solid var(--line)}
+  details{border-bottom:1px solid var(--line)}
   summary{
-    cursor:pointer;font-weight:700;font-size:15.5px;list-style:none;
-    display:flex;align-items:center;justify-content:space-between;gap:14px;
+    cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:baseline;gap:24px;
+    padding:22px 0;font-size:16.5px;font-weight:600;
   }
   summary::-webkit-details-marker{display:none}
-  summary::after{
-    content:"";width:9px;height:9px;flex:none;
-    border-right:2px solid var(--primary);border-bottom:2px solid var(--primary);
-    transform:rotate(45deg) translateY(-2px);transition:transform .2s ease;
+  summary::after{content:"+";font-family:var(--display);font-size:22px;color:var(--water);line-height:1;flex:none;transition:transform .18s ease}
+  details[open] summary::after{transform:rotate(45deg)}
+  details p{margin:0;padding:0 0 24px;color:var(--ink-2);font-size:15px;max-width:52em}
+  details code{background:rgba(15,107,122,.09);color:var(--water-deep);padding:1px 6px;border-radius:5px;font-size:13px}
+
+  /* ---------- 结尾 CTA ---------- */
+  .cta-band{margin:84px 0 0;background:#12201e;color:#f1f4f1;position:relative;overflow:hidden}
+  .cta-band::after{
+    content:"";position:absolute;inset:auto -10% -55% -10%;height:70%;
+    border-radius:50% 50% 0 0;background:rgba(15,107,122,.22);
   }
-  details[open] summary::after{transform:rotate(225deg) translateY(-2px)}
-  details p{margin:12px 0 0;color:#47636e;font-size:14.5px}
-  details code{
-    background:rgba(11,127,168,.09);padding:1px 6px;border-radius:6px;
-    font-size:13px;color:var(--primary-deep);
+  .cta-inner{position:relative;z-index:1;padding:64px 0;display:grid;grid-template-columns:minmax(0,1.4fr) auto;gap:34px;align-items:center}
+  .cta-inner h2{font-family:var(--display);font-weight:600;font-size:clamp(26px,3.4vw,40px);line-height:1.3;margin:0 0 10px}
+  .cta-inner p{margin:0;color:rgba(241,244,241,.7);font-size:15px;max-width:36em}
+  .cta-band .btn-solid{background:#f1f4f1;color:#12201e;box-shadow:none}
+  .cta-band .btn-solid:hover{background:#fff}
+  .cta-band .btn-line{color:#f1f4f1;border-color:rgba(241,244,241,.4)}
+  .cta-band .btn-line:hover{background:rgba(255,255,255,.08);border-color:#f1f4f1}
+
+  footer{padding:36px 0 54px;color:var(--muted);font-size:13.5px}
+  .foot{display:flex;flex-wrap:wrap;gap:14px 28px;align-items:baseline;justify-content:space-between}
+  .foot nav{display:flex;flex-wrap:wrap;gap:22px}
+  .foot a{text-decoration:none;color:var(--ink-2)}
+  .foot a:hover{color:var(--water-deep);text-decoration:underline;text-underline-offset:4px}
+
+  @media (max-width:980px){
+    .hero-grid{grid-template-columns:1fr;gap:36px}
+    .hero-shot{justify-self:center}
+    .hero-shot .phone{max-width:300px;transform:none}
+    .facts dl{grid-template-columns:repeat(2,1fr)}
+    .facts div{padding:20px 0;border-left:0;border-top:1px solid var(--line)}
+    .facts div:nth-child(-n+2){border-top:0}
+    .facts div:nth-child(even){padding-left:24px;border-left:1px solid var(--line)}
+    .sec-head{grid-template-columns:1fr;gap:14px}
+    .sec-head p{justify-self:start}
+    .shots{grid-template-columns:repeat(3,1fr);gap:16px}
+    .sync-grid{grid-template-columns:1fr}
+    .sync-grid .phone{max-width:280px;justify-self:center}
+    .cta-inner{grid-template-columns:1fr}
   }
-  /* ---------- 支持 ---------- */
-  .support{
-    background:linear-gradient(145deg,rgba(11,127,168,.08),rgba(31,157,139,.08));
-    border:1px solid rgba(11,127,168,.16);border-radius:28px;
-    padding:38px clamp(24px,5vw,52px);display:flex;flex-wrap:wrap;gap:24px;
-    align-items:center;justify-content:space-between;
-  }
-  .support h2{margin:0 0 8px;font-size:24px;letter-spacing:-.4px}
-  .support p{margin:0;color:#43606b;max-width:36em}
-  .support .btn{background:#fff;color:var(--primary-deep);border:1px solid rgba(11,127,168,.24)}
-  /* ---------- Footer ---------- */
-  footer{border-top:1px solid var(--line);padding:30px 0 46px;color:var(--muted);font-size:13.5px}
-  .foot{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
-  .foot nav{display:flex;flex-wrap:wrap;gap:18px}
-  .foot a{text-decoration:none;color:var(--muted)}
-  .foot a:hover{color:var(--primary-deep)}
-  .wave{display:block;width:100%;height:auto;color:#e8f2f5}
-  @media (max-width:900px){
-    .hero-grid{grid-template-columns:1fr;gap:34px}
-    .hero-visual{order:-1}
-    .hero-icon{width:min(300px,60vw);transform:rotate(-1.6deg)}
-    .float-tag{display:none}
-    .grid,.steps{grid-template-columns:1fr}
-    /* 手机端截图改为横滑，避免单张落单 */
-    .rail{
-      display:flex;overflow-x:auto;scroll-snap-type:x mandatory;
-      gap:12px;margin:0 -22px;padding:0 22px 8px;
-      scrollbar-width:none;
+  @media (max-width:720px){
+    .head-nav{display:none}
+    .head-inner{height:60px}
+    h1{font-size:clamp(34px,9vw,46px);letter-spacing:.015em}
+    .hero{padding:56px 0 44px}
+    .shots{
+      display:flex;overflow-x:auto;overscroll-behavior-x:contain;
+      scroll-snap-type:x mandatory;gap:14px;padding-bottom:12px;scrollbar-width:none;
     }
-    .rail::-webkit-scrollbar{display:none}
-    .shot{flex:0 0 62%;scroll-snap-align:start}
+    .shots::-webkit-scrollbar{display:none}
+    .shot{flex:0 0 74%;scroll-snap-align:start}
+    .ledger .row{grid-template-columns:1fr;gap:8px;padding:22px 0}
+    .ledger dt small{margin-top:2px}
+    section{padding-top:58px}
+    .cta-band{margin-top:64px}
+    .cta-inner{padding:48px 0}
+    .actions .btn{flex:1 1 auto;justify-content:center}
   }
   @media (max-width:520px){
-    .wrap{padding:0 16px}
-    .rail{margin:0 -16px;padding:0 16px 8px}
-    .shot{flex-basis:68%}
-    .btn{width:100%;justify-content:center}
-    .cta{flex-direction:column;align-items:stretch}
+    .wrap{padding:0 18px}
+    .actions{flex-direction:column;align-items:stretch}
+    .actions .btn{width:100%}
+    .step{grid-template-columns:44px minmax(0,1fr);gap:16px}
+    .step .n{font-size:26px;padding-right:12px}
+  }
+  @media (max-width:420px){
+    .head-inner{gap:12px}
+    .brand small{display:none}
+    .shot{flex:0 0 82%}
+    .facts dl{grid-template-columns:1fr}
+    .facts div{padding:16px 0;border-left:0;border-top:1px solid var(--line)}
+    .facts div:first-child{border-top:0}
+    .facts div:nth-child(even){padding-left:0;border-left:0}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *,*::before,*::after{animation-duration:.001ms !important;transition-duration:.001ms !important}
   }
 </style>
 </head>
 <body>
+<a class="skip" href="#main">跳到主要内容</a>
 
-<!-- 应用图标（与 APK 自适应图标同一套几何），供顶栏与 Hero 复用 -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <defs>
     <linearGradient id="lgBg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1d8fac"/>
-      <stop offset=".52" stop-color="#0b7191"/>
-      <stop offset="1" stop-color="#074c66"/>
+      <stop offset="0" stop-color="#1d8fac"/><stop offset=".52" stop-color="#0b7191"/><stop offset="1" stop-color="#074c66"/>
     </linearGradient>
     <linearGradient id="lgWater" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d9f6ff"/>
-      <stop offset="1" stop-color="#8fdcf0"/>
+      <stop offset="0" stop-color="#d9f6ff"/><stop offset="1" stop-color="#8fdcf0"/>
     </linearGradient>
     <clipPath id="cupClip">
       <path d="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z"/>
@@ -247,196 +290,226 @@
   </defs>
   <symbol id="ico-main" viewBox="0 0 108 108">
     <rect width="108" height="108" rx="24" fill="url(#lgBg)"/>
-    <path d="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z"
-          fill="#ffffff" fill-opacity=".16"/>
+    <path d="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z" fill="#ffffff" fill-opacity=".16"/>
     <g clip-path="url(#cupClip)">
-      <path d="M28,53 C37,48.6 45,56 54,52.4 C63,48.8 72,55.6 80,52 L80,82 L28,82 Z"
-            fill="url(#lgWater)" fill-opacity=".92"/>
-      <path d="M28,53 C37,48.6 45,56 54,52.4 C63,48.8 72,55.6 80,52"
-            fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M28,53 C37,48.6 45,56 54,52.4 C63,48.8 72,55.6 80,52 L80,82 L28,82 Z" fill="url(#lgWater)" fill-opacity=".92"/>
+      <path d="M28,53 C37,48.6 45,56 54,52.4 C63,48.8 72,55.6 80,52" fill="none" stroke="#ffffff" stroke-opacity=".85" stroke-width="1.6" stroke-linecap="round"/>
     </g>
-    <path d="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z"
-          fill="none" stroke="#fff" stroke-opacity=".96" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="M30.6,34.5 L77.4,34.5 L73.62,74.46 C73.26,77.52 70.65,79.5 67.5,79.5 L40.5,79.5 C37.35,79.5 34.74,77.52 34.38,74.46 Z" fill="none" stroke="#fff" stroke-opacity=".96" stroke-width="2.4" stroke-linejoin="round"/>
   </symbol>
 </svg>
 
-<header class="wrap">
-  <div class="nav">
+<header class="site-head" id="siteHead">
+  <div class="wrap head-inner">
     <a class="brand" href="#top">
-      <svg width="34" height="34" viewBox="0 0 108 108" aria-hidden="true">
-        <use href="#ico-main"/>
-      </svg>
-      <span>喝水时刻 <small>WaterTick</small></span>
+      <svg width="30" height="30" viewBox="0 0 108 108" aria-hidden="true"><use href="#ico-main"/></svg>
+      <em>喝水时刻</em> <small>WaterTick</small>
     </a>
-    <span class="spacer"></span>
-    <a class="ghost" href="https://github.com/yangwa-85/watertick" target="_blank" rel="noopener">GitHub</a>
-    <a class="ghost" href="#faq">常见问题</a>
+    <nav class="head-nav" aria-label="页面导航">
+      <a href="#shots">界面</a>
+      <a href="#features">功能</a>
+      <a href="#sync">同步</a>
+      <a href="#faq">常见问题</a>
+    </nav>
+    <button class="lang-btn" id="langBtn" type="button" lang="en" aria-label="Switch to English">EN</button>
+    <a class="head-gh" href="https://github.com/yangwa-85/watertick" target="_blank" rel="noopener">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38l-.01-1.49c-2.23.48-2.7-1.07-2.7-1.07-.36-.93-.89-1.18-.89-1.18-.73-.5.06-.49.06-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.67.07-.52.28-.87.5-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.58.82-2.14-.08-.2-.36-1.01.08-2.11 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.03 2.2-.82 2.2-.82.44 1.1.16 1.91.08 2.11.51.56.82 1.27.82 2.14 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.19c0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
   </div>
 </header>
 
-<main id="top">
-  <!-- Hero -->
-  <div class="wrap hero">
+<main id="main">
+  <div class="wrap hero" id="top">
     <div class="hero-grid">
-      <div>
-        <span class="eyebrow"><span class="dot"></span>安卓 + Windows 双端 · 免费无广告</span>
-        <h1>上班电脑提醒，<br>下班手机接手。<br><span class="thin">同一轮只响一次。</span></h1>
+      <div class="hero-copy">
+        <p class="kicker">开源 · 免费 · 无广告</p>
+        <h1>上班电脑提醒，<span>下班手机接手。</span></h1>
         <p class="lede">
-          喝水时刻把提醒放在你正在用的那台设备上：电脑在工位时由电脑弹窗，
-          手机自动跳过；下班电脑退出，手机接管。记录按 <b>你自己的坚果云</b> 加密同步，
-          没有账号体系，也没有服务器。
+          WaterTick 把提醒放在你正在用的那台设备上：工位上电脑先弹，手机就不再响。
+          公司电脑、家里电脑、手机可以同时使用，记录先在本机加密，再<strong>汇合到你自己的网盘</strong>——没有账号，没有服务器。
         </p>
-        <div class="cta">
-          <a class="btn primary" href="https://github.com/yangwa-85/watertick/releases/latest" target="_blank" rel="noopener">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+        <div class="actions">
+          <a class="btn btn-solid" href="https://github.com/yangwa-85/watertick/releases/latest" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
             下载安卓版
           </a>
-          <a class="btn secondary" href="https://github.com/yangwa-85/watertick/releases/latest" target="_blank" rel="noopener">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
+          <a class="btn btn-line" href="https://github.com/yangwa-85/watertick/releases/latest" target="_blank" rel="noopener">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></svg>
             下载 Windows 版
           </a>
         </div>
-        <div class="cta-note">
-          <span><i></i>覆盖安装即可升级，数据保留</span>
-          <span><i></i>Windows 版自带运行环境，解压即用</span>
-          <!-- 拿到蓝奏云/阿里云盘分享链接后，把下面这行换成可点击的国内下载入口 -->
-          <span><i></i>GitHub 访问慢？私信作者获取国内网盘直链</span>
-        </div>
+        <p class="fineprint">覆盖安装即可升级，数据保留 · Windows 版自带运行环境，解压即用</p>
       </div>
-      <div class="hero-visual">
-        <svg class="hero-icon" viewBox="0 0 108 108" aria-hidden="true"><use href="#ico-main"/></svg>
-        <div class="float-tag t1">电脑已提醒 · 手机跳过</div>
-        <div class="float-tag t2">今日 <em>1633</em> ml · 已同步</div>
+
+      <div class="hero-shot">
+        <figure class="phone">
+          <img src="assets/shot-home.png" width="1080" height="2400" alt="喝水时刻首页：今日饮水完成 96%，已喝 1933 毫升，目标 2000 毫升" fetchpriority="high">
+        </figure>
       </div>
     </div>
   </div>
 
-  <!-- 截图 -->
-  <div class="wrap shots">
-    <h2>界面一览</h2>
-    <div class="rail">
-      <div class="shot"><img src="assets/shot-home.png" alt="首页：水位、下次提醒与今日记录抽屉" loading="lazy"></div>
-      <div class="shot"><img src="assets/shot-reminder.png" alt="提醒设置：模式、免打扰与本机通知" loading="lazy"></div>
-      <div class="shot"><img src="assets/shot-help.png" alt="使用指南与自检：一键检查提醒与同步" loading="lazy"></div>
-    </div>
-    <div class="shot shot-wide">
-      <img src="assets/shot-desktop.png" alt="Windows 桌面版主界面与环境设置" loading="lazy">
-    </div>
-    <p class="shot-caption"><i></i>电脑端与手机同一套界面与设置，关掉窗口收进托盘继续提醒</p>
+  <div class="wrap facts">
+    <dl>
+      <div><dt>多台</dt><dd>公司电脑、家里电脑、手机共用一份记录</dd></div>
+      <div><dt>4 种</dt><dd>间隔、计划、进度、定时提醒</dd></div>
+      <div><dt>0 个</dt><dd>账号与服务器，数据留在本机和你的网盘</dd></div>
+      <div><dt>0 元</dt><dd>免费使用，代码在 GitHub 开源</dd></div>
+    </dl>
   </div>
 
-  <div class="wrap">
-    <svg class="wave" viewBox="0 0 1200 40" preserveAspectRatio="none" aria-hidden="true">
-      <path d="M0,26 C120,10 240,10 360,22 C480,34 600,34 720,22 C840,10 960,10 1080,22 C1140,28 1170,30 1200,28 L1200,40 L0,40 Z" fill="currentColor"/>
-    </svg>
-  </div>
-
-  <!-- 功能 -->
-  <section class="wrap">
+  <section class="wrap" id="shots">
     <div class="sec-head">
-      <h2>为什么要做双端</h2>
-      <p>喝水提醒的真正问题是“在哪提醒”。上班八小时对着电脑，手机响了却不想碰；回了家电脑关了，手机才是主力。</p>
+      <h2>界面不花哨，<br>但每一屏都为了少点两下</h2>
+      <p>首页一眼看到今天还差多少；提醒页把模式、免打扰和通知按钮放在同一层；使用指南里能一键自检。</p>
     </div>
-    <div class="grid">
-      <article class="card">
-        <div class="ico">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="1.5"/><rect x="16" y="9" width="6" height="11" rx="1.5"/><path d="M8 20h4"/></svg>
+    <div class="shots">
+      <div class="shot">
+        <figure>
+          <div class="phone"><img src="assets/shot-home.png" width="1080" height="2400" loading="lazy" alt="首页：水位、今日完成度、下次提醒与今日记录"></div>
+          <figcaption><b>今天</b>水位、下次提醒、今日记录一屏看完</figcaption>
+        </figure>
+      </div>
+      <div class="shot">
+        <figure>
+          <div class="phone"><img src="assets/shot-reminder.png" width="1080" height="2400" loading="lazy" alt="提醒设置：提醒模式、免打扰、本机通知与权限检查"></div>
+          <figcaption><b>提醒</b>四种模式、免打扰和通知按钮</figcaption>
+        </figure>
+      </div>
+      <div class="shot">
+        <figure>
+          <div class="phone"><img src="assets/shot-help.png" width="1080" height="2400" loading="lazy" alt="使用指南：提醒与同步的自检入口"></div>
+          <figcaption><b>使用指南</b>权限、提醒、同步逐项自检</figcaption>
+        </figure>
+      </div>
+    </div>
+    <figure class="desktop-shot">
+      <div class="browser">
+        <img src="assets/shot-desktop.png" width="1260" height="675" loading="lazy" alt="Windows 桌面版：左侧导航与主题设置">
+      </div>
+      <figcaption>电脑端和手机是同一套界面与设置；关掉窗口收进托盘，继续按计划提醒。</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap" id="features">
+    <div class="sec-head">
+      <h2>多台设备不是噱头，<br>它解决的是“在哪响”</h2>
+      <p>上班八小时对着电脑，手机响了你未必想碰；回家电脑关了，手机才是主力。剩下的功能都围绕这件事展开。</p>
+    </div>
+    <dl class="ledger">
+      <div class="row">
+        <dt>同一轮只响一次<small>跨设备去重</small></dt>
+        <dd>哪台设备先提醒，就写一条“本轮已提醒”并同步；另一台到点时先核对，直接跳过。离线查不到标记时照常提醒——宁可偶有重复，也不漏。</dd>
+      </div>
+      <div class="row">
+        <dt>记录存在你自己的网盘<small>端到端加密</small></dt>
+        <dd>记录与设置在本机用 AES-256-GCM 加密后再上传。坚果云、Nextcloud、群晖，任何支持 WebDAV 的存储都能用；服务商看不到内容，我们也没有服务器可收。</dd>
+      </div>
+      <div class="row">
+        <dt>四种提醒，随场景换<small>间隔 / 计划 / 进度 / 定时</small></dt>
+        <dd>工作日用间隔模式，默认喝水后重新计时；想按固定节奏就用计划或定时；进度模式会在你今天已经领先时主动少提醒。</dd>
+      </div>
+      <div class="row">
+        <dt>桌面小部件，点一下就记<small>四种样式</small></dt>
+        <dd>水位环、今日概览、今日记录、一键记录。不用打开 App，点一下写库；跟随深浅模式换色，跨天自动归零。</dd>
+      </div>
+      <div class="row">
+        <dt>该安静的时候真的安静<small>免打扰</small></dt>
+        <dd>达成目标停止提醒、饮水后 20 分钟静音、午休时段不打扰，三项独立开关；生效时间和适用星期都能改。</dd>
+      </div>
+      <div class="row">
+        <dt>数据随时能带走<small>本地优先</small></dt>
+        <dd>记录存在本机 SQLite；需要备份时把全部记录与设置复制成一段 JSON，换机从剪贴板合并恢复，不依赖任何云端账号。</dd>
+      </div>
+    </dl>
+  </section>
+
+  <section class="wrap" id="sync">
+    <div class="sec-head">
+      <h2>三分钟接通多台设备</h2>
+      <p>同步是可选功能，单机用也完整。公司电脑、家里电脑、手机填同一套信息即可，不需要注册我们的任何账号。</p>
+    </div>
+    <div class="sync-grid">
+      <div>
+        <div class="steps">
+          <div class="step">
+            <span class="n">1</span>
+            <div>
+              <h3>在坚果云生成应用密码</h3>
+              <p>网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用密码，复制那串只显示一次的随机密码。</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="n">2</span>
+            <div>
+              <h3>新建一个同步文件夹</h3>
+              <p>在「我的文件」里新建 <code>HeShui</code>，App 里的云端文件夹填同一个名字。</p>
+            </div>
+          </div>
+          <div class="step">
+            <span class="n">3</span>
+            <div>
+              <h3>两端填同一套信息</h3>
+              <p>账号、应用密码、同步密码（至少 6 位，两端必须一致）。保存后状态变成“已同步”即接通。</p>
+            </div>
+          </div>
         </div>
-        <h3>同一轮提醒只响一次</h3>
-        <p>哪台设备先弹出提醒，就写一条“本轮已提醒”标记并同步；另一台到点时先核对标记，直接跳过。离线或查不到时照常提醒，宁可偶有重复，也不漏。</p>
-        <span class="tag">跨设备去重</span>
-      </article>
-      <article class="card">
-        <div class="ico">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>
-        </div>
-        <h3>用你自己的坚果云同步</h3>
-        <p>记录与设置在本地先加密（AES-256-GCM）再上传到你自己的网盘文件夹。服务商看不到内容，我们也没有服务器可以收集你的数据。</p>
-        <span class="tag">端到端加密</span>
-      </article>
-      <article class="card">
-        <div class="ico">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>
-        </div>
-        <h3>四种桌面小部件</h3>
-        <p>水位环、今日概览、今日记录、一键记录。点一下就记一杯，不用打开 App；跟随深浅模式与主题换色。</p>
-        <span class="tag">免权限</span>
-      </article>
-      <article class="card">
-        <div class="ico">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><path d="M12 19v2"/><path d="M3 12h2"/><path d="M19 12h2"/><circle cx="12" cy="12" r="4.2"/></svg>
-        </div>
-        <h3>提醒讲究“不打扰”</h3>
-        <p>喝水后重新计时、达成目标即停止、午休与自定义免打扰；四种模式（计划 / 间隔 / 进度 / 定时）随时切换。</p>
-        <span class="tag">智能免打扰</span>
-      </article>
+        <p class="sync-note">换云盘或换同步密码都不影响本机数据；云端只保存密文。</p>
+      </div>
+      <figure>
+        <div class="phone"><img src="assets/shot-sync.png" width="1080" height="2400" loading="lazy" alt="云同步设置：服务器地址、账号、应用密码、同步密码与同步状态"></div>
+        <figcaption>数据先在本机加密，再上传到你的网盘</figcaption>
+      </figure>
     </div>
   </section>
 
-  <!-- 三步配置同步 -->
-  <section class="wrap">
-    <div class="sec-head">
-      <h2>三分钟接通双端</h2>
-      <p>同步是可选的——只想单机用也完整。想双端互通，按下面三步配置，全程不注册我们任何账号。</p>
-    </div>
-    <div class="steps">
-      <div class="step">
-        <div class="num">1</div>
-        <h3>坚果云拿应用密码</h3>
-        <p>网页版 → 账户信息 → 安全选项 → 第三方应用管理 → 添加应用密码，复制生成的随机密码。</p>
-      </div>
-      <div class="step">
-        <div class="num">2</div>
-        <h3>新建一个文件夹</h3>
-        <p>在坚果云「我的文件」里新建 <code>HeShui</code> 文件夹，App 里填同一个名字。</p>
-      </div>
-      <div class="step">
-        <div class="num">3</div>
-        <h3>两端填同一套</h3>
-        <p>账号、应用密码、同步密码（≥6 位，两端一致）。保存后状态变成“已同步”即成功。</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
   <section class="wrap" id="faq">
     <div class="sec-head">
       <h2>常见问题</h2>
-      <p>关于安装、数据和提醒的实际边界，都写在下面。</p>
+      <p>安装、数据和提醒的实际边界，都写在这里，不绕弯。</p>
     </div>
     <div class="faq">
       <details open>
         <summary>新版本怎么升级？数据会丢吗？</summary>
-        <p>直接安装新版 APK 覆盖即可，记录、设置、小部件配置都会保留。所有版本使用同一签名，可以互相覆盖安装；只有在“卸载”时系统才会清除本机数据，配置过同步的话卸载后重新登录即可从云端恢复。</p>
+        <p>直接安装新版 APK 覆盖即可，记录、设置、小部件配置都会保留。所有版本使用同一签名，可以互相覆盖安装；只有主动卸载时系统才会清除本机数据，配置过同步的话重装后可从云端恢复。</p>
       </details>
       <details>
         <summary>Windows 版怎么启动？</summary>
-        <p>下载 zip 解压，双击 <code>WaterTick\WaterTick.exe</code>（或同目录的 <code>.bat</code>）即可，已自带 Java 运行环境，无需另外安装。关闭窗口不会退出，会收进右下角托盘继续提醒；要完全退出用托盘菜单的「退出」。</p>
+        <p>下载 zip 解压，双击 <code>WaterTick\WaterTick.exe</code> 即可，已自带 Java 运行环境。关闭窗口不会退出，会收进右下角托盘继续提醒；要完全退出用托盘菜单里的「退出」。</p>
       </details>
       <details>
         <summary>两台设备会不会都响一次？</summary>
-        <p>正常情况下不会：先提醒的设备会立即同步“本轮已提醒”标记，另一台到点时跳过。只有两台设备几乎同时触发、且都还没同步到对方标记的几秒窗口内，才可能各响一次——这是没有服务端推送的固有边界，取舍是“宁可偶有重复，也不漏提醒”。</p>
+        <p>正常情况下不会：先提醒的设备会立即同步“本轮已提醒”标记，另一台到点时跳过。只有两台几乎同时触发、且都还没拿到对方标记的几秒内，才可能各响一次。这是没有服务端推送的固有边界，取舍是“宁可偶有重复，也不漏提醒”。</p>
+      </details>
+      <details>
+        <summary>多台设备能一起同步吗？公司电脑和家里电脑都算？</summary>
+        <p>可以，不限于两台。手机和多台电脑填同一套 WebDAV 地址、账号、应用密码和同步密码，记录会合并成一份；提醒去重标记也在设备之间共享，谁先响，其他设备就跳过。设备数量没有额外收费或限制。</p>
+      </details>
+      <details>
+        <summary>除了 Android 和 Windows，还支持其他系统吗？</summary>
+        <p>目前正式发布和验证过的只有 Android 与 Windows，下载页也只提供这两个平台。桌面端基于 Compose Multiplatform 的 JVM 目标，macOS 和 Linux 在技术栈上可以自行构建，但还没有做发布包和真机验证，所以不把它们写成“已支持”。</p>
       </details>
       <details>
         <summary>必须用坚果云吗？</summary>
-        <p>不必。任何支持 WebDAV 的存储都能用：Nextcloud、群晖、Alist 桥接的网盘、其他提供 WebDAV 的服务。改一下设置里的服务器地址即可，数据格式与加密不变。</p>
+        <p>不必。任何支持 WebDAV 的存储都能用：Nextcloud、群晖、Alist 桥接的网盘、其他提供 WebDAV 的服务。改一下服务器地址即可，数据格式与加密方式不变。</p>
       </details>
       <details>
         <summary>收费吗？会收集我的数据吗？</summary>
-        <p>免费、无广告，代码在 GitHub 开源。App 不收集任何个人信息，没有账号体系；同步数据只存在于你自己的网盘里。如果它帮到了你，可以在「我的 → 关于」里请作者喝杯水。</p>
+        <p>免费、无广告，代码在 GitHub 开源。App 不收集个人信息，没有账号体系；同步数据只存在于你自己的网盘里。如果它帮到了你，可以在「我的 → 关于」里请作者喝杯水。</p>
       </details>
     </div>
   </section>
 
-  <!-- 支持作者 -->
-  <section class="wrap">
-    <div class="support">
+  <section class="cta-band">
+    <div class="wrap cta-inner">
       <div>
-        <h2>觉得有用？请作者喝杯水</h2>
-        <p>项目由一个人维护：设计、双端开发、提醒与同步都在业余时间完成。赞赏完全自愿，不影响任何功能。</p>
+        <h2>先下载，再决定要不要同步</h2>
+        <p>单机使用不需要任何配置。等你同时在手机和电脑上喝水，再花三分钟把两端接起来。</p>
       </div>
-      <div class="cta">
-        <a class="btn" href="https://github.com/yangwa-85/watertick" target="_blank" rel="noopener">去 GitHub 点亮 Star</a>
+      <div class="actions">
+        <a class="btn btn-solid" href="https://github.com/yangwa-85/watertick/releases/latest" target="_blank" rel="noopener">下载最新版本</a>
+        <a class="btn btn-line" href="https://github.com/yangwa-85/watertick" target="_blank" rel="noopener">在 GitHub 点亮 Star</a>
       </div>
     </div>
   </section>
@@ -447,11 +520,193 @@
     <div>© 2026 喝水时刻 WaterTick · 本地优先，数据属于你</div>
     <nav>
       <a href="https://github.com/yangwa-85/watertick" target="_blank" rel="noopener">源代码</a>
+      <a href="https://github.com/yangwa-85/watertick/blob/main/%E4%BD%BF%E7%94%A8%E6%95%99%E7%A8%8B.md" target="_blank" rel="noopener">使用教程</a>
       <a href="https://github.com/yangwa-85/watertick/releases" target="_blank" rel="noopener">全部版本</a>
       <a href="https://github.com/yangwa-85/watertick/issues" target="_blank" rel="noopener">反馈问题</a>
     </nav>
   </div>
 </footer>
 
+<script>
+  // 仅用于滚动后给顶栏补一条分隔线，不参与内容渲染
+  (function () {
+    var head = document.getElementById('siteHead');
+    var onScroll = function () {
+      head.classList.toggle('scrolled', window.scrollY > 8);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  })();
+</script>
+
+<script>
+  // 多语言：默认跟随浏览器语言，首次访问可用右上角按钮切换，选择保存在 localStorage
+  (function () {
+    var EN = [
+      ['.skip', 'text', 'Skip to content'],
+      ['.head-nav a[href="#shots"]', 'text', 'Screens'],
+      ['.head-nav a[href="#features"]', 'text', 'Features'],
+      ['.head-nav a[href="#sync"]', 'text', 'Sync'],
+      ['.head-nav a[href="#faq"]', 'text', 'FAQ'],
+
+      ['.hero-copy .kicker', 'text', 'Open source · Free · No ads'],
+      ['.hero-copy h1', 'html', 'Your work PC reminds you,<span>your phone takes over at home.</span>'],
+      ['.hero-copy .lede', 'html', `WaterTick puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet. Work PC, home PC and phone can run together, and records are encrypted on-device before <strong>merging in your own cloud</strong> — no account, no server.`],
+      ['.hero-copy .actions a:nth-of-type(1)', 'text', 'Download for Android'],
+      ['.hero-copy .actions a:nth-of-type(2)', 'text', 'Download for Windows'],
+      ['.hero-copy .fineprint', 'text', 'Install over the old version to keep your data · The Windows build is portable and self-contained'],
+
+      ['.facts dl > div:nth-child(1) dt', 'html', 'Any'],
+      ['.facts dl > div:nth-child(1) dd', 'text', 'Work PC, home PC and phone share one history'],
+      ['.facts dl > div:nth-child(2) dt', 'html', '4'],
+      ['.facts dl > div:nth-child(2) dd', 'text', 'Interval, schedule, progress and fixed-time modes'],
+      ['.facts dl > div:nth-child(3) dt', 'html', '0'],
+      ['.facts dl > div:nth-child(3) dd', 'text', 'Accounts or servers — data stays local and in your cloud'],
+      ['.facts dl > div:nth-child(4) dt', 'html', '0'],
+      ['.facts dl > div:nth-child(4) dd', 'text', 'Free to use, open source on GitHub'],
+
+      ['#shots .sec-head h2', 'html', 'No decoration for its own sake —<br>every screen saves you taps'],
+      ['#shots .sec-head p', 'text', 'See how much is left at a glance; reminder modes, quiet hours and notification buttons sit on one page; a built-in guide checks permissions and sync.'],
+      ['.shots .shot:nth-child(1) figcaption', 'html', '<b>Today</b>Water level, next reminder and today\'s log in one screen'],
+      ['.shots .shot:nth-child(2) figcaption', 'html', '<b>Reminder</b>Four modes, quiet hours and notification buttons'],
+      ['.shots .shot:nth-child(3) figcaption', 'html', '<b>Guide</b>Step-by-step checks for permissions, reminders and sync'],
+      ['.desktop-shot figcaption', 'text', 'The desktop app shares the same screens and settings. Close the window and it keeps running in the tray.'],
+
+      ['#features .sec-head h2', 'html', 'Multi-device is not a gimmick —<br>it answers “where does it ring?”'],
+      ['#features .sec-head p', 'text', 'Eight hours at a desk with your phone nearby; at home the PC is off and the phone takes over. Everything else follows from that.'],
+      ['#features .ledger .row:nth-child(1) dt', 'html', 'One reminder per round<small>Cross-device dedupe</small>'],
+      ['#features .ledger .row:nth-child(1) dd', 'text', 'Whichever device rings first writes a “reminded” mark and syncs it; the other checks it and skips. When offline it still reminds — better a rare duplicate than a missed one.'],
+      ['#features .ledger .row:nth-child(2) dt', 'html', 'Records live in your own cloud<small>End-to-end encrypted</small>'],
+      ['#features .ledger .row:nth-child(2) dd', 'text', 'Records and settings are encrypted on-device with AES-256-GCM before upload. Nutstore, Nextcloud, Synology — any WebDAV storage works; the provider sees nothing, and there is no server of ours to collect it.'],
+      ['#features .ledger .row:nth-child(3) dt', 'html', 'Four reminder modes<small>Interval / schedule / progress / fixed</small>'],
+      ['#features .ledger .row:nth-child(3) dd', 'text', 'Use interval mode on workdays and re-time after each drink; pick schedule or fixed times for a rhythm; progress mode skips reminders once you are ahead of your goal.'],
+      ['#features .ledger .row:nth-child(4) dt', 'html', 'Home-screen widgets<small>Four layouts</small>'],
+      ['#features .ledger .row:nth-child(4) dd', 'text', 'Ring, overview, today\'s log and one-tap record. Log a drink without opening the app; colors follow light and dark mode, and reset at midnight.'],
+      ['#features .ledger .row:nth-child(5) dt', 'html', 'Quiet when it should be<small>Do not disturb</small>'],
+      ['#features .ledger .row:nth-child(5) dd', 'text', 'Stop after reaching the goal, 20 minutes of silence after drinking, and a lunch break — three independent switches with editable hours and weekdays.'],
+      ['#features .ledger .row:nth-child(6) dt', 'html', 'Take your data anytime<small>Local first</small>'],
+      ['#features .ledger .row:nth-child(6) dd', 'text', 'Records live in on-device SQLite. Copy everything as JSON to back up or move to a new phone, with no cloud account required.'],
+
+      ['#sync .sec-head h2', 'text', 'Connect every device in three minutes'],
+      ['#sync .sec-head p', 'text', 'Sync is optional and the app is complete on its own. Work PC, home PC and phone just fill in the same details — no account with us.'],
+      ['#sync .step:nth-child(1) h3', 'text', 'Create an app password in Nutstore'],
+      ['#sync .step:nth-child(1) p', 'text', 'Web → Account → Security → Third-party apps → Add app password. Copy the random password; it is shown only once.'],
+      ['#sync .step:nth-child(2) h3', 'text', 'Create a sync folder'],
+      ['#sync .step:nth-child(2) p', 'html', 'Create <code>HeShui</code> under My Files and enter the same folder name in the app.'],
+      ['#sync .step:nth-child(3) h3', 'text', 'Use the same details everywhere'],
+      ['#sync .step:nth-child(3) p', 'text', 'Account, app password and a sync password (6+ characters, identical on every device). When the status shows Synced, you are connected.'],
+      ['.sync-note', 'text', 'Changing the cloud provider or sync password never touches local data; the cloud only stores ciphertext.'],
+      ['.sync-grid figcaption', 'text', 'Data is encrypted on-device before it reaches your cloud'],
+
+      ['#faq .sec-head h2', 'text', 'Frequently asked questions'],
+      ['#faq .sec-head p', 'text', 'Installation, data and the real limits of reminders — stated plainly.'],
+      ['#faq details:nth-of-type(1) summary', 'text', 'How do I upgrade? Will I lose data?'],
+      ['#faq details:nth-of-type(1) p', 'text', 'Install the new APK over the old one; records, settings and widgets stay. Every build uses the same signing key, so they can overwrite each other. Only uninstalling clears local data — if sync is set up, restore from your cloud after reinstalling.'],
+      ['#faq details:nth-of-type(2) summary', 'text', 'How do I start the Windows app?'],
+      ['#faq details:nth-of-type(2) p', 'html', 'Unzip the archive and run <code>WaterTick\\WaterTick.exe</code>; a Java runtime is bundled. Closing the window keeps it in the tray, and Quit in the tray menu exits for good.'],
+      ['#faq details:nth-of-type(3) summary', 'text', 'Will both devices ring?'],
+      ['#faq details:nth-of-type(3) p', 'text', 'Normally no: the device that rings first syncs a “reminded” mark and the other skips. Only when both fire within the few seconds before that mark arrives can both ring. That is the cost of having no push server — an occasional duplicate instead of a missed reminder.'],
+      ['#faq details:nth-of-type(4) summary', 'text', 'Can more than two devices sync together?'],
+      ['#faq details:nth-of-type(4) p', 'text', 'Yes, there is no limit. Phones and any number of PCs share one WebDAV address, account, app password and sync password. Records merge into one history, and dedupe marks are shared as well.'],
+      ['#faq details:nth-of-type(5) summary', 'text', 'Do you support macOS or Linux?'],
+      ['#faq details:nth-of-type(5) p', 'text', 'Only Android and Windows are officially released and tested. The desktop app is a Compose Multiplatform JVM target, so macOS and Linux can be built from source, but there is no tested release — so we do not list them as supported.'],
+      ['#faq details:nth-of-type(6) summary', 'text', 'Do I have to use Nutstore?'],
+      ['#faq details:nth-of-type(6) p', 'text', 'No. Any WebDAV storage works: Nextcloud, Synology, Alist bridges and others. Change the server address and the data format and encryption stay the same.'],
+      ['#faq details:nth-of-type(7) summary', 'text', 'Is it free? Do you collect data?'],
+      ['#faq details:nth-of-type(7) p', 'text', 'Free, no ads, open source on GitHub. The app collects nothing and has no accounts; synced data lives only in your own cloud. If it helps you, you can buy the author a coffee under Me → About.'],
+
+      ['.cta-inner h2', 'html', 'Download first,<br>set up sync later'],
+      ['.cta-inner > div:first-child p', 'text', 'Single-device use needs no configuration. When you start drinking at both phone and PC, take three minutes to connect them.'],
+      ['.cta-inner .actions a:nth-of-type(1)', 'text', 'Download the latest version'],
+      ['.cta-inner .actions a:nth-of-type(2)', 'text', 'Star on GitHub'],
+
+      ['footer .foot > div', 'text', '© 2026 WaterTick · Local first, your data is yours'],
+      ['footer .foot nav a:nth-child(1)', 'text', 'Source code'],
+      ['footer .foot nav a:nth-child(2)', 'text', 'User guide'],
+      ['footer .foot nav a:nth-child(3)', 'text', 'All releases'],
+      ['footer .foot nav a:nth-child(4)', 'text', 'Report an issue']
+    ];
+
+    var ALT = [
+      ['.hero-shot img', 'WaterTick home screen: 96% of today\'s goal, 1,933 ml out of 2,000 ml'],
+      ['.shots .shot:nth-child(1) img', 'Home: water level, today\'s progress, next reminder and today\'s log'],
+      ['.shots .shot:nth-child(2) img', 'Reminder settings: modes, quiet hours, notification buttons and permission checks'],
+      ['.shots .shot:nth-child(3) img', 'Guide: self-checks for reminders and sync'],
+      ['.desktop-shot img', 'Windows desktop app: sidebar navigation and theme settings'],
+      ['.sync-grid img', 'Cloud sync settings: server address, account, app password, sync password and status']
+    ];
+
+    var ZH_TITLE = document.title;
+    var EN_TITLE = 'WaterTick · Hydration reminders for Android and Windows';
+    var meta = document.querySelector('meta[name="description"]');
+    var ZH_DESC = meta ? meta.content : '';
+    var EN_DESC = 'WaterTick: hydration reminders on phone and PC, one reminder per round, records encrypted on-device and synced to your own WebDAV cloud. Free, no ads.';
+
+    var saved = [];
+    EN.forEach(function (item) {
+      var el = document.querySelector(item[0]);
+      if (el) saved.push({ el: el, mode: item[1], en: item[2], zh: el.innerHTML });
+    });
+    var altSaved = [];
+    ALT.forEach(function (item) {
+      var el = document.querySelector(item[0]);
+      if (el) altSaved.push({ el: el, en: item[1], zh: el.getAttribute('alt') || '' });
+    });
+
+    function setLabel(el, txt) {
+      var nodes = [], i, target = null;
+      for (i = 0; i < el.childNodes.length; i++) {
+        if (el.childNodes[i].nodeType === 3) nodes.push(el.childNodes[i]);
+      }
+      for (i = 0; i < nodes.length; i++) {
+        if (nodes[i].nodeValue.trim()) { target = nodes[i]; break; }
+      }
+      if (!target) {
+        el.appendChild(document.createTextNode(txt));
+        return;
+      }
+      target.nodeValue = target.nodeValue.replace(/\S[\s\S]*\S|\S/, txt);
+      nodes.forEach(function (n) { if (n !== target) n.nodeValue = ''; });
+    }
+
+    function apply(lang) {
+      var isEn = lang === 'en';
+      document.documentElement.lang = isEn ? 'en' : 'zh-CN';
+      saved.forEach(function (s) {
+        if (isEn && s.mode === 'html') s.el.innerHTML = s.en;
+        else if (isEn) setLabel(s.el, s.en);
+        else s.el.innerHTML = s.zh;
+      });
+      altSaved.forEach(function (a) { a.el.setAttribute('alt', isEn ? a.en : a.zh); });
+      document.title = isEn ? EN_TITLE : ZH_TITLE;
+      if (meta) meta.content = isEn ? EN_DESC : ZH_DESC;
+      var btn = document.getElementById('langBtn');
+      if (btn) {
+        btn.textContent = isEn ? '中文' : 'EN';
+        btn.setAttribute('lang', isEn ? 'zh-CN' : 'en');
+        btn.setAttribute('aria-label', isEn ? '切换到中文' : 'Switch to English');
+      }
+      try { localStorage.setItem('wt-lang', isEn ? 'en' : 'zh'); } catch (e) {}
+    }
+
+    var initial = null;
+    var q = new URLSearchParams(location.search).get('lang');
+    if (q === 'en' || q === 'zh') initial = q;
+    if (!initial) {
+      try { initial = localStorage.getItem('wt-lang'); } catch (e) {}
+    }
+    if (initial !== 'en' && initial !== 'zh') {
+      initial = /^zh\b/i.test(navigator.language || '') ? 'zh' : 'en';
+    }
+    apply(initial);
+
+    var btn = document.getElementById('langBtn');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        apply(document.documentElement.lang === 'en' ? 'zh' : 'en');
+      });
+    }
+  })();
+</script>
 </body>
 </html>

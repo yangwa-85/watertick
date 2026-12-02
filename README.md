@@ -1,55 +1,126 @@
-# 喝水时刻 WaterTick · 喝水提醒与记录
+# WaterTick · 喝水时刻
 
-KMP + Compose Multiplatform 的 Android / Windows UI 预览工程。
+**English** | [简体中文](README.zh-CN.md)
 
-## 当前状态
+> **Hydration reminders that follow you between phone and PC.**
+> **手机与电脑双端喝水提醒，同一轮只响一次。**
 
-- Android 包名：`io.github.yangwa85.watertick`。
-- “清透水感”视觉系统、五套可持久化切换的界面风格，以及 11 个预设和自定义十六进制的独立应用颜色。
-- 四 Tab 导航与独立的中央记录动作。
-- 可下滑、点遮罩或返回键关闭的记录浮层，默认记录现在并支持任意历史日期补录。
-- 免费开放的定时、间隔、进度三种提醒方式，以及自定义生效时段、星期、可配置午休免打扰。
-- 饮水记录与每日目标使用 Room KMP + SQLite 持久化，新增、编辑、删除、撤销、目标修改和提醒设置都会写入本地数据库。
-- 历史日/周/月视图读取真实记录，支持区间翻页、按日柱状图、月历、达标天数和点击记录编辑。
-- 饮品与常用量可在“我的”中配置；记录页会记住最近使用的饮品和容量。
-- 深色模式支持跟随系统、浅色和深色，并持久保存。
-- 手机与桌面自适应导航和布局。
-- 主题和应用颜色保存在本机偏好中。
-- Android 提醒已接入 `AlarmManager`、通知权限、精确/近似调度、通知快捷动作，以及开机、改时间、时区变化和应用升级后的自动重排。
-- 通知提供 1～3 个可自定义水量的一键记录按钮（默认 100/200/300 ml），点一下立即写库；不提供通知内自由输入，点击通知正文仍可打开完整记录浮层。
-- Android 长按应用图标可打开“记录喝水”快捷方式。
-- 提供四种桌面小组件（水位、概览、记录、一键记录），支持应用内一键添加与一键记录。
-- 提供本机 JSON 备份：可复制全部记录与设置到剪贴板，并从剪贴板合并恢复；暂未加密。
-- 桌面端支持系统托盘、托盘快捷记录和一次性系统提醒；关闭窗口收进托盘继续提醒。
-- 提醒规则持久化在 Room 数据库中；首次安装提醒默认关闭，开启时请求系统通知权限。
-- WebDAV 云同步（默认坚果云）已实现：AES-256-GCM 端到端加密、多设备合并、跨设备提醒去重与冲突提示。
-- 每次提交到 main 由 GitHub Actions 自动构建 APK 与 Windows 版并发布 Release。
+[Official website](https://yangwa-85.github.io/watertick/) · [Download](https://github.com/yangwa-85/watertick/releases/latest) · [User guide (中文)](https://github.com/yangwa-85/watertick/blob/main/%E4%BD%BF%E7%94%A8%E6%95%99%E7%A8%8B.md)
 
-## 开发环境
+<img src="docs/assets/shot-home.png" width="260" alt="WaterTick home screen: today's water level, progress and next reminder">
 
-项目内 `.tools` 已包含 JDK 17、Android SDK 35 和 Gradle 缓存，不依赖系统 Java 8。
+## Overview
 
-Android Studio 打开项目后，将 Gradle JDK 设置为 `.tools/jdk-17`，SDK 设置为 `.tools/android-sdk`。
+WaterTick is an open-source hydration tracker for **Android and Windows**, built with Kotlin Multiplatform and Compose Multiplatform. It puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet; when the PC is shut down, the phone takes over.
 
-## 运行 Windows 预览
+Records live in on-device SQLite and can optionally sync across your phones and computers through **your own WebDAV storage** (Nutstore by default), encrypted end-to-end with AES-256-GCM. No account with us, no server of ours, no ads.
 
-在 PowerShell 执行：
+<details>
+<summary>简体中文简介</summary>
+
+喝水时刻是一款开源的双端喝水提醒与记录应用，使用 Kotlin Multiplatform 与 Compose Multiplatform 构建，支持 Android 和 Windows。它把提醒放在你正在使用的设备上：工位上电脑先提醒，手机自动跳过；电脑关了，手机接手。
+
+记录保存在本机 SQLite，可选通过你自己的 WebDAV 网盘（默认坚果云）做端到端加密同步。公司电脑、家里电脑、手机可以共用一份记录。没有账号体系，没有服务器，免费无广告。
+
+</details>
+
+## Features
+
+**Reminders**
+
+- Four modes: interval, schedule, progress and fixed time.
+- Active hours and weekdays, plus three independent quiet options: stop after reaching the goal, 20 minutes of silence after a drink, and a configurable lunch break.
+- Notification quick-record buttons (1–3 buttons, default 100/200/300 ml) that write to the database without opening the app.
+- Android scheduling through `AlarmManager`, with exact/inexact fallback and automatic rescheduling after reboot, time or timezone changes, and app updates.
+
+**Tracking**
+
+- Daily goal, beverage types and common volumes, remembered defaults.
+- Day / week / month history with real records, range paging, bar charts, a calendar view and streak counts.
+- Add, edit, delete and undo records; back-fill any past date.
+- Five switchable themes, per-theme accent colors (11 presets plus custom hex), and light / dark / follow-system appearance.
+
+**Desktop**
+
+- Same UI and settings as the phone, adapted for mouse and larger screens.
+- Closing the window keeps the app in the system tray and keeps reminding; the tray menu can record a drink directly.
+- Single-instance behavior and a portable Windows build with a bundled Java runtime.
+
+**Data**
+
+- Room KMP + SQLite for records, goals, reminder rules and preferences.
+- Local JSON backup: copy everything to the clipboard and merge it back on another install.
+- Optional multi-device sync with cross-device reminder deduplication and a merge/conflict notice.
+
+## Platform status
+
+| Platform | Status |
+| --- | --- |
+| Android 8.0+ (API 26) | Released and tested |
+| Windows 10/11 x64 | Released and tested |
+| macOS / Linux | Buildable from source (Compose JVM target), not released or tested |
+
+The download page only offers Android and Windows builds.
+
+## Download
+
+Grab the latest build from [GitHub Releases](https://github.com/yangwa-85/watertick/releases/latest):
+
+- **`WaterTick-*-android.apk`** — install directly; installing over an older version keeps your data.
+- **`WaterTick-*-windows.zip`** — unzip and run `WaterTick.exe`; includes a Java runtime, no installation needed.
+
+Releases are tag-driven: pushing a `v*` tag publishes both builds; ordinary pushes to `main` only run the build check.
+
+## Build from source
+
+The repository ships a local toolchain under `.tools/` (JDK 17, Android SDK 35, Gradle cache) which is not committed. The wrapper scripts set `JAVA_HOME`, `ANDROID_HOME` and `GRADLE_USER_HOME` for you.
 
 ```powershell
-./run-desktop.ps1
+./run-desktop.ps1                     # run the Windows app from source
+./build-android.ps1                   # debug APK
+./build-desktop.ps1                   # Windows installer + portable build
+./build-desktop.ps1 -SkipInstaller    # portable build only
 ```
 
-## 构建 Android APK
+- Android APK output: `composeApp/build/outputs/apk/debug/composeApp-debug.apk`.
+- The project must live on an ASCII-only path: `jpackage` reads argfiles as GBK and fails on non-ASCII paths. `build-desktop.ps1` checks this.
+
+Direct Gradle tasks:
 
 ```powershell
-./build-android.ps1
+./gradlew.bat :composeApp:assembleDebug
+./gradlew.bat :composeApp:run
+./gradlew.bat :composeApp:createDistributable
+./gradlew.bat :composeApp:packageDistributionForCurrentOS
 ```
 
-APK 输出到 `composeApp/build/outputs/apk/debug/composeApp-debug.apk`。安装到已连接并开启 USB 调试的设备可使用项目内 `adb`。
+## Sync (optional)
 
-## 设计资料
+1. Create an app password in your WebDAV provider (Nutstore: Account → Security → Third-party apps).
+2. Create a folder (default `HeShui`) in the cloud drive.
+3. Enter the server address, account, app password and a sync password (6+ characters) on every device.
 
-- `需求.md`：原始需求。
-- `技术方案.md`：架构与同步协议。
-- `功能与UI设计.md`：功能、页面和交互规范。
-- `使用教程.md`：面向使用者的完整教程。
+Records are encrypted on-device before upload, so the storage provider only sees ciphertext. Any WebDAV service works, not just Nutstore.
+
+## Project layout
+
+```text
+composeApp/src/commonMain/   shared UI, Room data layer, reminders, sync
+composeApp/src/androidMain/  activity, AlarmManager, notifications, widgets
+composeApp/src/desktopMain/  entry point, tray, single instance, overlay window
+docs/                        official website (published via GitHub Pages)
+.github/workflows/           build on push, release on v* tags
+```
+
+## Documentation
+
+Design and product documents are in Chinese:
+
+- [`使用教程.md`](使用教程.md) — end-user guide.
+- [`技术方案.md`](技术方案.md) — architecture and sync protocol.
+- [`功能与UI设计.md`](功能与UI设计.md) — features, screens and interaction rules.
+- [`需求.md`](需求.md) — original requirements.
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep the existing Chinese UI copy consistent, run `./build-android.ps1` and `./run-desktop.ps1` before opening a PR, and do not commit build outputs, `.tools/`, `dist/` or signing material beyond the shared debug keystore. See [AGENTS.md](AGENTS.md) for repository conventions.
