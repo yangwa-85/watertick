@@ -38,7 +38,10 @@ private fun launchApp(startInTray: Boolean) = application {
         ?: Destination.TODAY
 
     DesktopReminderTray.ensure()
-    var windowVisible by remember { mutableStateOf(!startInTray) }
+    // 部分 Linux 桌面没有系统托盘；此时隐藏窗口会让用户再也找不到入口。
+    // 没有托盘时关闭窗口直接退出，--autostart 启动也强制把窗口显示出来。
+    val trayActive = remember { DesktopReminderTray.isActive() }
+    var windowVisible by remember { mutableStateOf(!startInTray || !trayActive) }
     // 同步给主页：收进托盘后停掉水面动画，避免后台空转累积内存
     LaunchedEffect(windowVisible) { WindowVisibility.setVisible(windowVisible) }
     // 托盘请求计数：每次点托盘 +1，触发窗口置前/取焦点
@@ -84,8 +87,16 @@ private fun launchApp(startInTray: Boolean) = application {
     }
 
     Window(
-        // 上班时关掉窗口也不退出：收进托盘继续按计划提醒
-        onCloseRequest = { windowVisible = false },
+        // 有托盘时关掉窗口也不退出，收进托盘继续按计划提醒；
+        // 没有托盘（少数 Linux 桌面）则直接退出，避免窗口藏起来后无法找回
+        onCloseRequest = {
+            if (trayActive) {
+                windowVisible = false
+            } else {
+                DesktopReminderTray.shutdown()
+                exitApplication()
+            }
+        },
         visible = windowVisible,
         title = "喝水时刻 · WaterTick",
         state = rememberWindowState(width = 840.dp, height = 450.dp),

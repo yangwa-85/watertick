@@ -66,8 +66,7 @@ object DesktopReminderTray {
 
         try {
             val systemTray = SystemTray.getSystemTray()
-            val icon = TrayIcon(createWaterIcon(), "喝水时刻 WaterTick").apply {
-                isImageAutoSize = true
+            val icon = TrayIcon(createWaterIcon(), "喝水时刻 WaterTick").apply {                isImageAutoSize = true
                 setToolTip("喝水时刻 WaterTick · 关闭窗口后仍在托盘提醒")
                 // 左键单击直接开窗，右键弹菜单
                 addActionListener { onOpenWindow?.invoke() }
@@ -82,6 +81,13 @@ object DesktopReminderTray {
             trayIcon = null
         }
     }
+
+    /**
+     * 托盘是否真的添加成功。
+     * 部分 Linux 桌面默认没有系统托盘；此时如果把窗口藏起来，用户就再也找不到入口，
+     * 所以界面层要根据这个值决定「关闭窗口」是收进托盘还是直接退出。
+     */
+    fun isActive(): Boolean = trayIcon != null
 
     private fun maybeShowMenu(event: MouseEvent) {
         if (!event.isPopupTrigger && event.button != MouseEvent.BUTTON3) return

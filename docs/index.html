@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>喝水时刻 WaterTick · 安卓 + Windows 双端喝水提醒</title>
-<meta name="description" content="喝水时刻 WaterTick：手机与电脑双端喝水提醒，谁先提醒另一台自动跳过；记录通过你自己的坚果云加密同步；免费、无广告。">
+<title>喝水时刻 WaterTick · 安卓 / Windows / macOS / Linux 多端喝水提醒</title>
+<meta name="description" content="喝水时刻 WaterTick：手机与电脑多端喝水提醒，谁先提醒另一台自动跳过；记录通过你自己的坚果云加密同步；免费、无广告。macOS 与 Linux 提供预览构建。">
 <link rel="canonical" href="https://yangwa-85.github.io/watertick/">
 <meta name="theme-color" content="#fafaf8">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="喝水时刻 WaterTick">
-<meta property="og:title" content="喝水时刻 WaterTick · 安卓 + Windows 双端喝水提醒">
+<meta property="og:title" content="喝水时刻 WaterTick · 安卓 / Windows / macOS / Linux 多端喝水提醒">
 <meta property="og:description" content="上班电脑提醒，下班手机接手，同一轮只响一次。记录通过你自己的坚果云端到端加密同步，免费、无广告。">
 <meta property="og:url" content="https://yangwa-85.github.io/watertick/">
 <meta property="og:image" content="https://yangwa-85.github.io/watertick/assets/shot-home.png">
@@ -339,7 +339,7 @@
             下载 Windows 版
           </a>
         </div>
-        <p class="fineprint">覆盖安装即可升级，数据保留 · Windows 版自带运行环境，解压即用</p>
+        <p class="fineprint">覆盖安装即可升级，数据保留 · Windows 版解压即用 · macOS / Linux 预览版在同一下载页</p>
       </div>
 
       <div class="hero-shot">
@@ -487,8 +487,8 @@
         <p>可以，不限于两台。手机和多台电脑填同一套 WebDAV 地址、账号、应用密码和同步密码，记录会合并成一份；提醒去重标记也在设备之间共享，谁先响，其他设备就跳过。设备数量没有额外收费或限制。</p>
       </details>
       <details>
-        <summary>除了 Android 和 Windows，还支持其他系统吗？</summary>
-        <p>目前正式发布和验证过的只有 Android 与 Windows，下载页也只提供这两个平台。桌面端基于 Compose Multiplatform 的 JVM 目标，macOS 和 Linux 在技术栈上可以自行构建，但还没有做发布包和真机验证，所以不把它们写成“已支持”。</p>
+        <summary>支持 macOS、Linux 或 iOS 吗？</summary>
+        <p>Android 和 Windows 是正式验证过的平台。macOS（Apple Silicon）和 Linux 现在也在同一下载页提供 CI 构建的预览版：macOS 解压后把 <code>WaterTick.app</code> 拖进「应用程序」，未签名，首次打开请右键 → 打开；Linux 解压后运行 <code>WaterTick/bin/WaterTick</code>，需要 GTK3。这两个平台还没做完整真机验证。iOS 暂不支持——它需要 Apple 开发者签名或上架 App Store，不能像 APK 一样直接安装。</p>
       </details>
       <details>
         <summary>必须用坚果云吗？</summary>
@@ -554,7 +554,7 @@
       ['.hero-copy .lede', 'html', `WaterTick puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet. Work PC, home PC and phone can run together, and records are encrypted on-device before <strong>merging in your own cloud</strong> — no account, no server.`],
       ['.hero-copy .actions a:nth-of-type(1)', 'text', 'Download for Android'],
       ['.hero-copy .actions a:nth-of-type(2)', 'text', 'Download for Windows'],
-      ['.hero-copy .fineprint', 'text', 'Install over the old version to keep your data · The Windows build is portable and self-contained'],
+      ['.hero-copy .fineprint', 'text', 'Install over the old version to keep your data · Windows build is self-contained · macOS / Linux previews on the same download page'],
 
       ['.facts dl > div:nth-child(1) dt', 'html', 'Any'],
       ['.facts dl > div:nth-child(1) dd', 'text', 'Work PC, home PC and phone share one history'],
@@ -608,8 +608,8 @@
       ['#faq details:nth-of-type(3) p', 'text', 'Normally no: the device that rings first syncs a “reminded” mark and the other skips. Only when both fire within the few seconds before that mark arrives can both ring. That is the cost of having no push server — an occasional duplicate instead of a missed reminder.'],
       ['#faq details:nth-of-type(4) summary', 'text', 'Can more than two devices sync together?'],
       ['#faq details:nth-of-type(4) p', 'text', 'Yes, there is no limit. Phones and any number of PCs share one WebDAV address, account, app password and sync password. Records merge into one history, and dedupe marks are shared as well.'],
-      ['#faq details:nth-of-type(5) summary', 'text', 'Do you support macOS or Linux?'],
-      ['#faq details:nth-of-type(5) p', 'text', 'Only Android and Windows are officially released and tested. The desktop app is a Compose Multiplatform JVM target, so macOS and Linux can be built from source, but there is no tested release — so we do not list them as supported.'],
+      ['#faq details:nth-of-type(5) summary', 'text', 'Do you support macOS, Linux or iOS?'],
+      ['#faq details:nth-of-type(5) p', 'html', 'Android and Windows are the fully tested platforms. macOS (Apple Silicon) and Linux now have preview builds on the same download page: unzip and move <code>WaterTick.app</code> to Applications (unsigned — right-click → Open the first time), or run <code>WaterTick/bin/WaterTick</code> on Linux with GTK3 installed. Neither has been fully device-tested. iOS is not supported: it needs an Apple developer signature or App Store distribution and cannot be installed like an APK.'],
       ['#faq details:nth-of-type(6) summary', 'text', 'Do I have to use Nutstore?'],
       ['#faq details:nth-of-type(6) p', 'text', 'No. Any WebDAV storage works: Nextcloud, Synology, Alist bridges and others. Change the server address and the data format and encryption stay the same.'],
       ['#faq details:nth-of-type(7) summary', 'text', 'Is it free? Do you collect data?'],
@@ -637,10 +637,10 @@
     ];
 
     var ZH_TITLE = document.title;
-    var EN_TITLE = 'WaterTick · Hydration reminders for Android and Windows';
+    var EN_TITLE = 'WaterTick · Hydration reminders for Android, Windows, macOS and Linux';
     var meta = document.querySelector('meta[name="description"]');
     var ZH_DESC = meta ? meta.content : '';
-    var EN_DESC = 'WaterTick: hydration reminders on phone and PC, one reminder per round, records encrypted on-device and synced to your own WebDAV cloud. Free, no ads.';
+    var EN_DESC = 'WaterTick: hydration reminders across phone and desktop, one reminder per round, records encrypted on-device and synced to your own WebDAV cloud. Free, no ads. macOS and Linux preview builds included.';
 
     var saved = [];
     EN.forEach(function (item) {

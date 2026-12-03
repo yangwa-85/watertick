@@ -5,8 +5,8 @@ Guidance for AI agents and contributors working in this repository.
 ## Project
 
 WaterTick (喝水时刻) — a cross-platform drinking-water reminder and tracking app built with
-Kotlin Multiplatform and Compose Multiplatform. Targets Android and Windows desktop from a
-shared UI and data layer.
+Kotlin Multiplatform and Compose Multiplatform. Targets Android and Windows/macOS/Linux desktop
+from a shared UI and data layer; macOS and Linux currently ship as CI-built previews.
 
 - Android application id: `io.github.yangwa85.watertick`
 - Desktop package name: `WaterTick`, main class `io.github.yangwa85.watertick.MainKt`
@@ -72,8 +72,11 @@ non-ASCII paths. `build-desktop.ps1` enforces this.
 
 - Increment `versionCode` and update `versionName` for user-visible releases; CI reads
   `versionName` from `composeApp/build.gradle.kts` to name artifacts.
-- Releases are tag-driven: pushing a `v*` tag publishes APK and Windows builds; plain pushes to
-  `main` only build.
+- Bump only the patch digit for routine releases (e.g. `1.2.0` → `1.2.1`). Reserve the minor digit
+  for incompatible changes or a grouped set of major features, and the major digit for a rewrite.
+  `versionCode` still increases by one on every published build.
+- Releases are tag-driven: pushing a `v*` tag publishes Android and Windows/macOS/Linux desktop
+  builds; plain pushes to `main` only build.
 - Comments and documentation are written in Chinese, matching the existing codebase.
 - Do not commit build outputs, `.tools/`, `dist/`, logs or IDE files — see `.gitignore`.
 - `signing/debug.keystore` is the shared debug keystore so debug APKs can be installed over

@@ -2,8 +2,8 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-> **Hydration reminders that follow you between phone and PC.**
-> **手机与电脑双端喝水提醒，同一轮只响一次。**
+> **Hydration reminders that follow you between phone and desktop.**
+> **手机、电脑与 Mac/Linux 多端喝水提醒，同一轮只响一次。**
 
 [Official website](https://yangwa-85.github.io/watertick/) · [Download](https://github.com/yangwa-85/watertick/releases/latest) · [User guide (中文)](https://github.com/yangwa-85/watertick/blob/main/%E4%BD%BF%E7%94%A8%E6%95%99%E7%A8%8B.md)
 
@@ -11,14 +11,14 @@
 
 ## Overview
 
-WaterTick is an open-source hydration tracker for **Android and Windows**, built with Kotlin Multiplatform and Compose Multiplatform. It puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet; when the PC is shut down, the phone takes over.
+WaterTick is an open-source hydration tracker for **Android, Windows, macOS and Linux**, built with Kotlin Multiplatform and Compose Multiplatform. It puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet; when the PC is shut down, the phone takes over.
 
 Records live in on-device SQLite and can optionally sync across your phones and computers through **your own WebDAV storage** (Nutstore by default), encrypted end-to-end with AES-256-GCM. No account with us, no server of ours, no ads.
 
 <details>
 <summary>简体中文简介</summary>
 
-喝水时刻是一款开源的双端喝水提醒与记录应用，使用 Kotlin Multiplatform 与 Compose Multiplatform 构建，支持 Android 和 Windows。它把提醒放在你正在使用的设备上：工位上电脑先提醒，手机自动跳过；电脑关了，手机接手。
+喝水时刻是一款开源的多端喝水提醒与记录应用，使用 Kotlin Multiplatform 与 Compose Multiplatform 构建，支持 Android、Windows，并提供 macOS 与 Linux 的预览构建。它把提醒放在你正在使用的设备上：工位上电脑先提醒，手机自动跳过；电脑关了，手机接手。
 
 记录保存在本机 SQLite，可选通过你自己的 WebDAV 网盘（默认坚果云）做端到端加密同步。公司电脑、家里电脑、手机可以共用一份记录。没有账号体系，没有服务器，免费无广告。
 
@@ -44,7 +44,7 @@ Records live in on-device SQLite and can optionally sync across your phones and 
 
 - Same UI and settings as the phone, adapted for mouse and larger screens.
 - Closing the window keeps the app in the system tray and keeps reminding; the tray menu can record a drink directly.
-- Single-instance behavior and a portable Windows build with a bundled Java runtime.
+- Single-instance behavior; portable builds for Windows, macOS and Linux with a bundled Java runtime.
 
 **Data**
 
@@ -58,9 +58,11 @@ Records live in on-device SQLite and can optionally sync across your phones and 
 | --- | --- |
 | Android 8.0+ (API 26) | Released and tested |
 | Windows 10/11 x64 | Released and tested |
-| macOS / Linux | Buildable from source (Compose JVM target), not released or tested |
+| macOS (Apple Silicon) | Preview build from CI, not fully device-tested |
+| Linux x64 | Preview build from CI (needs GTK3), not fully device-tested |
+| iOS | Not supported |
 
-The download page only offers Android and Windows builds.
+The macOS and Linux builds are produced by CI from the same JVM desktop target. They come unsigned and without full runtime testing, so treat them as previews and report issues.
 
 ## Download
 
@@ -68,8 +70,10 @@ Grab the latest build from [GitHub Releases](https://github.com/yangwa-85/watert
 
 - **`WaterTick-*-android.apk`** — install directly; installing over an older version keeps your data.
 - **`WaterTick-*-windows.zip`** — unzip and run `WaterTick.exe`; includes a Java runtime, no installation needed.
+- **`WaterTick-*-macos.zip`** — unzip and move `WaterTick.app` to Applications. The app is unsigned, so open it with right-click → Open the first time. Built for Apple Silicon.
+- **`WaterTick-*-linux.zip`** — unzip and run `WaterTick/bin/WaterTick`; requires GTK3.
 
-Releases are tag-driven: pushing a `v*` tag publishes both builds; ordinary pushes to `main` only run the build check.
+Releases are tag-driven: pushing a `v*` tag publishes all four builds; ordinary pushes to `main` only run the build check.
 
 ## Build from source
 
