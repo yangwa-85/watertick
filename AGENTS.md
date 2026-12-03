@@ -75,6 +75,9 @@ non-ASCII paths. `build-desktop.ps1` enforces this.
 - Bump only the patch digit for routine releases (e.g. `1.2.0` → `1.2.1`). Reserve the minor digit
   for incompatible changes or a grouped set of major features, and the major digit for a rewrite.
   `versionCode` still increases by one on every published build.
+- Never tag or publish a release for a small or routine change on your own. Implement, build and
+  verify first, then summarize the change and wait for the repository owner's explicit approval
+  before bumping the version, creating a `v*` tag or pushing it. Batch small fixes into one release.
 - Releases are tag-driven: pushing a `v*` tag publishes Android and Windows/macOS/Linux desktop
   builds; plain pushes to `main` only build.
 - Comments and documentation are written in Chinese, matching the existing codebase.

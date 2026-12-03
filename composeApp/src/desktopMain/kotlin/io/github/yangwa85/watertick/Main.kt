@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
 fun main(args: Array<String>) {
+    preferSoftwareRenderingOnWindows()
     // 开机自启动时静默进托盘，不弹窗口打断用户
     val startInTray = args.any { it.equals("--autostart", ignoreCase = true) }
 
@@ -29,6 +30,22 @@ fun main(args: Array<String>) {
     runCatching { AutoStart.reconcile() }
 
     launchApp(startInTray)
+}
+
+/**
+ * Windows 上默认改用 Skia 软件渲染。
+ *
+ * Skiko 默认走 Direct3D，纹理和交换链的显存都算在进程私有内存里且不归还：
+ * 实测首页水面动画可见时私有内存从 195MB 涨到 430MB，驻留 6 小时后到 1.1GB
+ * （其中 768MB 是 D3D 的写合并内存），托盘里闲置也不会回落。
+ * 换软件渲染后同样的动画只占 ~140MB，CPU 约 5%（10fps 小面积重绘），完全够用。
+ *
+ * 显式传了 skiko.renderApi 时一律尊重，方便排查问题或在高配机器上换回 D3D。
+ */
+private fun preferSoftwareRenderingOnWindows() {
+    if (System.getProperty("skiko.renderApi") != null) return
+    if (!System.getProperty("os.name").orEmpty().startsWith("Windows", ignoreCase = true)) return
+    System.setProperty("skiko.renderApi", "SOFTWARE")
 }
 
 private fun launchApp(startInTray: Boolean) = application {
