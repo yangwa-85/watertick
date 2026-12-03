@@ -42,7 +42,7 @@ jobs:
           name: android-apk
           path: composeApp/build/outputs/apk/debug/composeApp-debug.apk
 
-  build-desktop:
+  build-windows:
     name: Windows desktop
     runs-on: windows-latest
     steps:
@@ -84,9 +84,75 @@ jobs:
           name: desktop-windows
           path: WaterTick-windows.zip
 
+  build-macos:
+    name: macOS desktop
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build desktop distribution
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:createDistributable --stacktrace
+
+      # ditto 会保留 .app 包内的符号链接和权限，普通 zip 可能破坏 bundle 结构
+      - name: Zip macOS app
+        run: |
+          APP="composeApp/build/compose/binaries/main/app/WaterTick.app"
+          ls -la "$APP"
+          ditto -c -k --sequesterRsrc --keepParent "$APP" WaterTick-macos.zip
+
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-macos
+          path: WaterTick-macos.zip
+
+  build-linux:
+    name: Linux desktop
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Build desktop distribution
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:createDistributable --stacktrace
+
+      # 先压缩再上传：upload-artifact 不保留可执行权限，zip 内会保留
+      - name: Zip Linux app
+        run: |
+          cd composeApp/build/compose/binaries/main/app
+          zip -r "$GITHUB_WORKSPACE/WaterTick-linux.zip" WaterTick
+          unzip -l "$GITHUB_WORKSPACE/WaterTick-linux.zip" | head -20
+
+      - name: Upload Linux artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-linux
+          path: WaterTick-linux.zip
+
   release:
     name: Create release
-    needs: [ build-android, build-desktop ]
+    needs: [ build-android, build-windows, build-macos, build-linux ]
     # 只有推送 v* 标签或手动触发才发版，普通提交只构建
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -103,12 +169,27 @@ jobs:
           name: desktop-windows
           path: dist
 
+      - name: Download macOS zip
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-macos
+          path: dist
+
+      - name: Download Linux zip
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-linux
+          path: dist
+
       - name: Rename files with version
         shell: bash
         run: |
           version="${{ needs.build-android.outputs.version }}"
           mv dist/composeApp-debug.apk "dist/WaterTick-${version}-android.apk"
           mv dist/WaterTick-windows.zip "dist/WaterTick-${version}-windows.zip"
+          mv dist/WaterTick-macos.zip "dist/WaterTick-${version}-macos.zip"
+          mv dist/WaterTick-linux.zip "dist/WaterTick-${version}-linux.zip"
+          ls -lh dist
 
       - name: Resolve release tag
         id: tag
@@ -128,10 +209,14 @@ jobs:
           tag_name: ${{ steps.tag.outputs.name }}
           name: 喝水时刻 WaterTick ${{ steps.tag.outputs.label }}
           body: |
-            喝水时刻 WaterTick ${{ needs.build-android.outputs.version }} · 安卓 + Windows 双端喝水提醒。
+            喝水时刻 WaterTick ${{ needs.build-android.outputs.version }} · 安卓 + Windows/macOS/Linux 桌面端。
 
             - **WaterTick-*-android.apk**：手机安装包，直接安装即可（覆盖安装数据保留，签名一致）
-            - **WaterTick-*-windows.zip**：电脑便携版，解压后双击 `WaterTick.exe`，自带 Java 运行环境，无需安装
+            - **WaterTick-*-windows.zip**：Windows 便携版，解压后双击 `WaterTick.exe`，自带 Java 运行环境，无需安装
+            - **WaterTick-*-macos.zip**：macOS 版，解压得到 `WaterTick.app`，拖进「应用程序」即可。未签名，首次打开请右键 → 打开
+            - **WaterTick-*-linux.zip**：Linux 版，解压后运行 `WaterTick/bin/WaterTick`，需要系统已安装 GTK3
+
+            macOS 构建来自 CI 的 Apple Silicon 环境；Linux 版基于 Ubuntu 构建，其他发行版可能需要自行补运行库。这两个平台是首次提供构建，欢迎反馈问题。
 
             升级说明：手机直接安装新 apk 覆盖旧版本，数据保留；电脑版解压到新目录替换旧目录即可。
           files: dist/*

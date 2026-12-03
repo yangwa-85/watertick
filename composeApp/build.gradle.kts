@@ -1,6 +1,11 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
+// jpackage 只能为当前系统打包：Windows 出 exe，macOS 出 dmg，Linux 出 deb。
+// release 工作流只使用 createDistributable（app-image），这里主要是避免在 macOS/Linux 上
+// 因为固定 Exe 格式而报错。
+val hostOsName = System.getProperty("os.name").lowercase()
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
@@ -65,8 +70,8 @@ android {
         applicationId = "io.github.yangwa85.watertick"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.1.0"
+        versionCode = 7
+        versionName = "1.2.0"
     }
 
     // 统一调试签名入库：本地与 CI 构建签名一致，覆盖升级不丢数据
@@ -92,7 +97,6 @@ android {
 compose.desktop {
     application {
         mainClass = "io.github.yangwa85.watertick.MainKt"
-
         // 运行时 JVM 参数：不设 Xmx 时 JVM 默认按物理内存 1/4 扩堆，
         // 在这种小工具上会白白占掉几百 MB 到 1GB。
         // 注意 gradle.properties 的 org.gradle.jvmargs 只影响构建进程，与这里无关。
@@ -112,9 +116,15 @@ compose.desktop {
         )
 
         nativeDistributions {
-            targetFormats(TargetFormat.Exe)
+            targetFormats(
+                when {
+                    hostOsName.contains("win") -> TargetFormat.Exe
+                    hostOsName.contains("mac") || hostOsName.contains("darwin") -> TargetFormat.Dmg
+                    else -> TargetFormat.Deb
+                },
+            )
             packageName = "WaterTick"
-            packageVersion = "1.1.0"
+            packageVersion = "1.2.0"
             description = "WaterTick - Hydration Reminder and Tracker"
             vendor = "WaterTick"
         }
