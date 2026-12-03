@@ -19,6 +19,9 @@ enum class ReminderMode {
 
 val ProgressReminderPercentages = listOf(10, 15, 20, 25, 30, 50)
 
+/** 通知/弹窗上「延后」可选的时长（分钟） */
+val SnoozeOptions = listOf(5, 10, 15, 30)
+
 /**
  * 计划模式的提醒间隔档位（分钟）。
  * 间隔越短提醒越密，适合结石、痛风等需要多饮水的情况；
@@ -44,6 +47,8 @@ data class ReminderSettings(
     val lunchEndMinutes: Int = 13 * 60 + 30,
     val localEnabled: Boolean = true,
     val notificationAmounts: List<Int> = DefaultNotificationAmounts,
+    /** 点「延后」时顺延的分钟数；只影响本次提醒，不改变常规间隔 */
+    val snoozeMinutes: Int = 10,
     // 早上起床后开始、睡前结束，覆盖大部分人清醒的时间段
     val activeStartMinutes: Int = 7 * 60,
     val activeEndMinutes: Int = 22 * 60,
@@ -74,6 +79,10 @@ object ReminderSettingsCodec {
                 val normalized = settings.copy(
                     notificationAmounts = amounts.ifEmpty { DefaultNotificationAmounts },
                     progressPercent = progress,
+                    snoozeMinutes = settings.snoozeMinutes.coerceIn(
+                        SnoozeOptions.first(),
+                        SnoozeOptions.last(),
+                    ),
                     planIntervalMinutes = settings.planIntervalMinutes.coerceIn(15, 240),
                     planTimes = settings.planTimes
                         .filter { it in 0 until 24 * 60 }

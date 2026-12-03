@@ -2,16 +2,16 @@ package io.github.yangwa85.watertick
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BarChart
-import androidx.compose.material.icons.rounded.NotificationsNone
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.ui.graphics.vector.ImageVector
 
 enum class Destination(val label: String, val icon: ImageVector) {
     TODAY("今天", Icons.Rounded.WaterDrop),
     HISTORY("历史", Icons.Rounded.BarChart),
-    REMINDER("提醒", Icons.Rounded.NotificationsNone),
-    SETTINGS("我的", Icons.Rounded.Settings),
+    REMINDER("提醒", Icons.Rounded.Notifications),
+    SETTINGS("我的", Icons.Rounded.Person),
 }
 
 data class DrinkRecord(

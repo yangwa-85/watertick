@@ -109,6 +109,19 @@ object ReminderNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val icon = Icon.createWithResource(context, R.drawable.ic_notification_water)
+        val snoozeMinutes = settings.snoozeMinutes
+        val snoozeAction = Notification.Action.Builder(
+            icon,
+            "延后 $snoozeMinutes 分钟",
+            PendingIntent.getBroadcast(
+                context,
+                4300,
+                Intent(context, ReminderActionReceiver::class.java)
+                    .setAction(ReminderActionReceiver.ACTION_SNOOZE)
+                    .putExtra(ReminderActionReceiver.EXTRA_SNOOZE_MINUTES, snoozeMinutes),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            ),
+        ).build()
         val amounts = settings.notificationAmounts
             .filter { it in 1..2000 }
             .distinct()
@@ -135,6 +148,8 @@ object ReminderNotificationHelper {
             .setCategory(Notification.CATEGORY_REMINDER)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setShowWhen(false)
+        // 「延后」放在第一个，保证在小屏通知上优先可见；水量按钮随后
+        builder.addAction(snoozeAction)
         recordActions.forEach { builder.addAction(it) }
 
         context.getSystemService(NotificationManager::class.java)

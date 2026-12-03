@@ -8,6 +8,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -33,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -50,6 +54,7 @@ import io.github.yangwa85.watertick.reminder.ReminderChannelCheck
 import io.github.yangwa85.watertick.reminder.ReminderMode
 import io.github.yangwa85.watertick.reminder.ReminderPermissionCheck
 import io.github.yangwa85.watertick.reminder.ReminderSettings
+import io.github.yangwa85.watertick.reminder.SnoozeOptions
 import io.github.yangwa85.watertick.reminder.areRemindersNotificationsAllowed
 import io.github.yangwa85.watertick.reminder.canScheduleExactReminders
 import io.github.yangwa85.watertick.reminder.checkReminderPermissions
@@ -98,6 +103,7 @@ fun ReminderScreen(
     var lunchEnd by remember(initialSettings) { mutableStateOf(initialSettings.lunchEndMinutes) }
     var localEnabled by remember(initialSettings) { mutableStateOf(initialSettings.localEnabled) }
     var notificationAmounts by remember(initialSettings) { mutableStateOf(initialSettings.notificationAmounts) }
+    var snoozeMinutes by remember(initialSettings) { mutableStateOf(initialSettings.snoozeMinutes) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
     var showNotificationAmountsDialog by rememberSaveable { mutableStateOf(false) }
     var activeStart by remember(initialSettings) { mutableStateOf(initialSettings.activeStartMinutes) }
@@ -133,6 +139,7 @@ fun ReminderScreen(
         lunchEnd,
         localEnabled,
         notificationAmounts,
+        snoozeMinutes,
         activeStart,
         activeEnd,
         selectedDays,
@@ -153,6 +160,7 @@ fun ReminderScreen(
             lunchEndMinutes = lunchEnd,
             localEnabled = localEnabled,
             notificationAmounts = notificationAmounts,
+            snoozeMinutes = snoozeMinutes,
             activeStartMinutes = activeStart,
             activeEndMinutes = activeEnd,
             selectedDays = selectedDays,
@@ -445,6 +453,14 @@ fun ReminderScreen(
                         value = notificationAmounts.joinToString(" / ") + " ml",
                         onClick = { showNotificationAmountsDialog = true },
                     )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                    SnoozeSelector(
+                        selected = snoozeMinutes,
+                        onSelect = { snoozeMinutes = it },
+                    )
                     ReminderActionRow(
                         title = "通知铃声与振动",
                         value = "在系统设置中修改",
@@ -683,66 +699,105 @@ private fun ReminderSummary(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(AppDimens.heroRadius),
-        colors = CardDefaults.cardColors(
-            containerColor = if (enabled) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.surface.copy(alpha = AppDimens.cardAlpha)
-            },
-        ),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         border = if (enabled) null else BorderStroke(
             1.dp,
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
         ),
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        if (paused) "今日提醒" else "下次提醒",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = detailColor,
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (enabled) {
+                        // 主色到青色的斜向渐变，让提醒卡像一块透光的水面
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.primary,
+                                lerp(
+                                    MaterialTheme.colorScheme.primary,
+                                    MaterialTheme.colorScheme.secondary,
+                                    0.55f,
+                                ),
+                            ),
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            listOf(
+                                MaterialTheme.colorScheme.surface.copy(alpha = AppDimens.cardAlpha),
+                                MaterialTheme.colorScheme.surface.copy(alpha = AppDimens.cardAlpha),
+                            ),
+                        )
+                    },
+                ),
+        ) {
+            if (enabled) {
+                // 右上角两圈极淡的水光，避免大面积纯色显得平
+                Canvas(modifier = Modifier.matchParentSize()) {
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.07f),
+                        radius = size.width * 0.42f,
+                        center = Offset(size.width * 0.94f, size.height * 0.02f),
                     )
-                    Text(
-                        nextLabel,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = if (enabled) onHero else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        summary,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = detailColor,
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.10f),
+                        radius = size.width * 0.26f,
+                        center = Offset(size.width * 0.94f, size.height * 0.02f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(
+                            width = 1.dp.toPx(),
+                        ),
                     )
                 }
-                Switch(
-                    checked = enabled,
-                    onCheckedChange = onEnabledChange,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    ),
-                )
             }
-            if (enabled) {
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider(color = onHero.copy(alpha = 0.14f))
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        if (paused) "今天不会发送提醒" else "提醒计划保存在本机",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = detailColor,
+            Column(modifier = Modifier.padding(18.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            if (paused) "今日提醒" else "下次提醒",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = detailColor,
+                        )
+                        Text(
+                            nextLabel,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = if (enabled) onHero else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = detailColor,
+                        )
+                    }
+                    Switch(
+                        checked = enabled,
+                        onCheckedChange = onEnabledChange,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.primary,
+                            checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                            uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant,
+                        ),
                     )
-                    Spacer(Modifier.weight(1f))
-                    TextButton(
-                        onClick = onPauseToggle,
-                        colors = ButtonDefaults.textButtonColors(contentColor = onHero),
+                }
+                if (enabled) {
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = onHero.copy(alpha = 0.14f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(if (paused) "恢复今天" else "暂停今天")
+                        Text(
+                            if (paused) "今天不会发送提醒" else "提醒计划保存在本机",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = detailColor,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        TextButton(
+                            onClick = onPauseToggle,
+                            colors = ButtonDefaults.textButtonColors(contentColor = onHero),
+                        ) {
+                            Text(if (paused) "恢复今天" else "暂停今天")
+                        }
                     }
                 }
             }
@@ -1008,6 +1063,35 @@ private fun ProgressSelector(selected: Int, onSelect: (Int) -> Unit) {
         }
         Text(
             "进度落后时提醒（不含午休）",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SnoozeSelector(selected: Int, onSelect: (Int) -> Unit) {
+    Column(
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text("延后提醒", style = MaterialTheme.typography.bodyLarge)
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            SnoozeOptions.forEach { minutes ->
+                ChoiceChip(
+                    selected = selected == minutes,
+                    onClick = { onSelect(minutes) },
+                    label = "$minutes 分钟",
+                )
+            }
+        }
+        Text(
+            "通知上的「延后」只把这一次顺延，下一轮常规提醒不变",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

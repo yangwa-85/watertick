@@ -40,6 +40,7 @@ actual object ThemePreferences {
     private const val HOME_STYLE_KEY = "selected_home_style"
     private const val ACCESSORIES_KEY = "selected_accessories"
     private const val REMINDER_FULL_SCREEN_KEY = "reminder_full_screen"
+    private const val SHOW_PACING_CHART_KEY = "show_pacing_chart"
 
     private val preferences
         get() = AppContextHolder.context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -92,5 +93,12 @@ actual object ThemePreferences {
 
     actual fun writeReminderFullScreen(fullScreen: Boolean) {
         preferences.edit().putBoolean(REMINDER_FULL_SCREEN_KEY, fullScreen).apply()
+    }
+
+    actual fun readShowPacingChart(): Boolean =
+        preferences.getBoolean(SHOW_PACING_CHART_KEY, true)
+
+    actual fun writeShowPacingChart(show: Boolean) {
+        preferences.edit().putBoolean(SHOW_PACING_CHART_KEY, show).apply()
     }
 }

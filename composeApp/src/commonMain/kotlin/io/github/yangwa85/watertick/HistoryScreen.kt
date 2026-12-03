@@ -42,7 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.datetime.Clock
@@ -367,7 +369,12 @@ private fun WeekHistoryCard(
                         Text(
                             if (totals[index] == 0) "—" else "${totals[index]}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         )
                         Spacer(Modifier.height(4.dp))
                         Box(
@@ -379,7 +386,24 @@ private fun WeekHistoryCard(
                                     .fillMaxWidth()
                                     .fillMaxHeight(barHeight)
                                     .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp))
-                                    .background(barColor),
+                                    .then(
+                                        if (selected) {
+                                            Modifier.background(
+                                                Brush.verticalGradient(
+                                                    listOf(
+                                                        MaterialTheme.colorScheme.primary,
+                                                        lerp(
+                                                            MaterialTheme.colorScheme.primary,
+                                                            MaterialTheme.colorScheme.secondary,
+                                                            0.55f,
+                                                        ),
+                                                    ),
+                                                ),
+                                            )
+                                        } else {
+                                            Modifier.background(barColor)
+                                        },
+                                    ),
                             )
                         }
                         Spacer(Modifier.height(6.dp))

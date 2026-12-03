@@ -73,6 +73,7 @@ fun ReminderOverlayWindow(
         val awtWindow = window
         LaunchedEffect(visible) {
             if (!visible) return@LaunchedEffect
+            awtWindow.isVisible = true
             awtWindow.isAlwaysOnTop = true
             awtWindow.toFront()
             awtWindow.requestFocus()

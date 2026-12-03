@@ -45,12 +45,15 @@ private fun launchApp(startInTray: Boolean) = application {
     var restoreRequest by remember { mutableIntStateOf(0) }
     // 提醒：桌面端一律走独立置顶窗口（应用内弹框意义不大，切到前台才发现已经错过提醒）
     var showReminderOverlay by remember { mutableStateOf(false) }
+    // 全屏提醒窗口首次需要时再创建，之后复用，避免反复创建 Skiko 表面
+    var reminderOverlayCreated by remember { mutableStateOf(false) }
     var reminderMessage by remember { mutableStateOf("") }
 
     // 到点/预览共用的分发入口
     fun fireReminder(message: String) {
         reminderMessage = message
         showReminderOverlay = true
+        reminderOverlayCreated = true
     }
 
     // 供设置页「预览提醒效果」调用，走和真实提醒完全相同的链路
@@ -118,10 +121,12 @@ private fun launchApp(startInTray: Boolean) = application {
         )
     }
 
-    // 独立全屏窗口：透明置顶，盖住其它程序，不依赖主窗口是否在前台
-    ReminderOverlayWindow(
-        visible = showReminderOverlay,
-        message = reminderMessage,
-        onDismiss = { showReminderOverlay = false },
-    )
+    // 独立全屏窗口：首次显示时创建，关闭后隐藏并复用
+    if (reminderOverlayCreated) {
+        ReminderOverlayWindow(
+            visible = showReminderOverlay,
+            message = reminderMessage,
+            onDismiss = { showReminderOverlay = false },
+        )
+    }
 }

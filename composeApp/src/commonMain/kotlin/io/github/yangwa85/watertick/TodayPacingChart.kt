@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -36,6 +37,7 @@ fun TodayPacingChart(
     endMinutes: Int,
     nowMinutes: Int,
     modifier: Modifier = Modifier,
+    compact: Boolean = false,
 ) {
     if (entries.isEmpty() || goalMl <= 0 || endMinutes <= startMinutes) return
 
@@ -57,7 +59,7 @@ fun TodayPacingChart(
             )
         }
 
-    AppCard(modifier, contentPadding = PaddingValues(16.dp)) {
+    AppCard(modifier, contentPadding = PaddingValues(if (compact) 12.dp else 16.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -65,16 +67,16 @@ fun TodayPacingChart(
         ) {
             Text("今日节奏", style = MaterialTheme.typography.titleSmall)
             Text(
-                "参考 $goalMl ml",
+                "目标 $goalMl ml",
                 style = MaterialTheme.typography.labelMedium,
                 color = muted,
             )
         }
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(if (compact) 6.dp else 10.dp))
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(120.dp),
+                .height(if (compact) 84.dp else 120.dp),
         ) {
             val width = size.width
             val height = size.height
@@ -83,6 +85,16 @@ fun TodayPacingChart(
                 ((minute.coerceIn(startMinutes, endMinutes) - startMinutes) / span) * width
             fun y(amount: Int): Float =
                 height - (amount.toFloat() / goalMl).coerceIn(0f, 1f) * height
+
+            // 极浅的水平刻度线，让曲线有可读的高度参照
+            listOf(0.25f, 0.5f, 0.75f).forEach { fraction ->
+                drawLine(
+                    color = outline.copy(alpha = 0.35f),
+                    start = Offset(0f, height * (1f - fraction)),
+                    end = Offset(width, height * (1f - fraction)),
+                    strokeWidth = 1.dp.toPx(),
+                )
+            }
 
             // 参考区间：目标曲线上下 15%
             val samples = buildList {
@@ -154,6 +166,31 @@ fun TodayPacingChart(
                 previousRealtime = !point.backfill
             }
 
+            // 曲线下方的水色渐变，强调已喝掉的部分
+            val area = Path()
+            val areaNowX = x(nowMinutes)
+            area.moveTo(x(startMinutes), y(0))
+            var areaPrevious = 0
+            points.forEach { point ->
+                val px = x(point.minute)
+                area.lineTo(px, y(areaPrevious))
+                area.lineTo(px, y(point.amountAfter))
+                areaPrevious = point.amountAfter
+            }
+            area.lineTo(areaNowX, y(areaPrevious))
+            area.lineTo(areaNowX, height)
+            area.lineTo(x(startMinutes), height)
+            area.close()
+            drawPath(
+                area,
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        secondary.copy(alpha = 0.20f),
+                        secondary.copy(alpha = 0.03f),
+                    ),
+                ),
+            )
+
             // 累计饮水折线
             val line = Path()
             line.moveTo(x(startMinutes), y(0))
@@ -174,6 +211,11 @@ fun TodayPacingChart(
                     join = StrokeJoin.Round,
                 ),
             )
+
+            // 当前累计值的收尾圆点，比中途的记录点更醒目
+            val endCenter = Offset(areaNowX, y(previous))
+            drawCircle(surface, radius = 5.dp.toPx(), center = endCenter)
+            drawCircle(secondary, radius = 3.dp.toPx(), center = endCenter)
 
             // 数据点：实心 = 实时，空心 = 补录
             points.forEach { point ->
@@ -200,7 +242,7 @@ fun TodayPacingChart(
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f)),
             )
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(4.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -208,12 +250,14 @@ fun TodayPacingChart(
             Text(formatPacingClock(startMinutes), style = MaterialTheme.typography.labelSmall, color = muted)
             Text(formatPacingClock(endMinutes), style = MaterialTheme.typography.labelSmall, color = muted)
         }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "实心为实时记录，空心为补记，阴影为长时间没有记录",
-            style = MaterialTheme.typography.labelSmall,
-            color = muted,
-        )
+        if (!compact) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "实心为实时记录，空心为补记，阴影为长时间没有记录",
+                style = MaterialTheme.typography.labelSmall,
+                color = muted,
+            )
+        }
     }
 }
 

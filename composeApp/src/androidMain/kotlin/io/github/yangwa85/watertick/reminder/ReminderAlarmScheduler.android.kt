@@ -12,6 +12,7 @@ actual object ReminderAlarmScheduler {
     private const val ALARM_REQUEST_CODE = 4101
     private const val SHOW_REQUEST_CODE = 4102
     private const val DELAYED_REQUEST_CODE = 4103
+    private const val SNOOZE_REQUEST_CODE = 4104
 
     actual fun scheduleNext(triggerAtEpochMillis: Long?) {
         val context = AppContextHolder.context
@@ -94,9 +95,57 @@ actual object ReminderAlarmScheduler {
         }
     }
 
+    /** 延后提醒：单独一条闹钟，不覆盖下一轮正常提醒；不写标记、不参与跨设备去重 */
+    actual fun scheduleSnooze(triggerAtEpochMillis: Long) {
+        val context = AppContextHolder.context
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = snoozePendingIntent(context)
+        alarmManager.cancel(pendingIntent)
+        if (triggerAtEpochMillis <= System.currentTimeMillis()) return
+
+        val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        if (exactAllowed) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtEpochMillis,
+                    pendingIntent,
+                )
+                return
+            } catch (_: SecurityException) {
+                // 退回非精确闹钟
+            }
+        }
+        runCatching {
+            alarmManager.setAndAllowWhileIdle(
+                AlarmManager.RTC_WAKEUP,
+                triggerAtEpochMillis,
+                pendingIntent,
+            )
+        }
+    }
+
+    actual fun cancelSnooze() {
+        val context = AppContextHolder.context
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = snoozePendingIntent(context)
+        alarmManager.cancel(pendingIntent)
+        pendingIntent.cancel()
+    }
+
+    private fun snoozePendingIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            SNOOZE_REQUEST_CODE,
+            Intent(context, ReminderAlarmReceiver::class.java)
+                .setAction(ReminderAlarmReceiver.ACTION_TRIGGER)
+                .putExtra(ReminderAlarmReceiver.EXTRA_SNOOZE, true),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     /** 点击状态栏闹钟图标时打开应用 */
-    private fun showPendingIntent(context: Context): PendingIntent {
-        val intent = Intent(context, MainActivity::class.java).apply {
+    private fun showPendingIntent(context: Context): PendingIntent {        val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
         return PendingIntent.getActivity(

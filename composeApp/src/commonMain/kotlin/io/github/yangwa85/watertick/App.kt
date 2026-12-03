@@ -83,6 +83,10 @@ fun App(
     var accessoryIds by rememberSaveable {
         mutableStateOf(ThemePreferences.readAccessoryIds()?.joinToString(","))
     }
+    // 首页「今日节奏」图开关：属于本机布局偏好，不参与云同步
+    var showPacingChart by rememberSaveable {
+        mutableStateOf(ThemePreferences.readShowPacingChart())
+    }
     val accessories = VesselAccessory.fromIds(accessoryIds?.split(',')?.toSet())
     val accentColor = remember(accentHex) { accentHex?.let(::parseHexColor) }
 
@@ -247,6 +251,8 @@ fun App(
                             occurredAt = draft.occurredAt,
                             source = if (markedBackfill) "补记" else "本机",
                         )
+                        // 已经喝了，取消可能还挂着的「延后提醒」
+                        ReminderAlarmScheduler.cancelSnooze()
                         val result = snackbarHostState.showSnackbar(
                             message = "已记录 ${draft.amountMl} ml · ${draft.timeLabel}",
                             actionLabel = "撤销",
@@ -356,6 +362,7 @@ fun App(
                                         wide = wide,
                                         homeStyle = homeStyle,
                                         accessories = accessories,
+                                        showPacingChart = showPacingChart,
                                         reminderSettings = reminderSettings,
                                         nextReminderAtEpochMillis = displayedReminderAt,
                                         syncState = syncState,
@@ -381,6 +388,7 @@ fun App(
                                         darkMode = darkMode,
                                         selectedHomeStyle = homeStyle,
                                         selectedAccessories = accessories,
+                                        showPacingChart = showPacingChart,
                                         dailyGoalMl = dailyGoal,
                                         recordPreferences = recordPreferences,
                                         reminderSettings = reminderSettings,
@@ -409,6 +417,10 @@ fun App(
                                         onAccessoriesSelected = { selected ->
                                             accessoryIds = selected.joinToString(",") { it.id }
                                             ThemePreferences.writeAccessoryIds(selected.map { it.id }.toSet())
+                                        },
+                                        onShowPacingChartChanged = { show ->
+                                            showPacingChart = show
+                                            ThemePreferences.writeShowPacingChart(show)
                                         },
                                         onAccentSelected = { color ->
                                             val hex = color?.toHexString()
@@ -536,6 +548,7 @@ fun App(
                     quickAmounts = recordPreferences.quickAmounts,
                     drinkOptions = reminderDrinkOptions,
                     initialDrink = recordPreferences.lastDrinkName ?: "",
+                    snoozeMinutes = reminderSettings.snoozeMinutes,
                     onRecord = { amountMl, drink ->
                         showReminderRecord = false
                         addRecord(
@@ -549,8 +562,10 @@ fun App(
                     },
                     onSnooze = {
                         showReminderRecord = false
-                        ReminderAlarmScheduler.scheduleNext(
-                            Clock.System.now().toEpochMilliseconds() + 10 * 60_000L,
+                        // 只顺延这一轮，不改变下一轮的常规计划
+                        ReminderAlarmScheduler.scheduleSnooze(
+                            Clock.System.now().toEpochMilliseconds() +
+                                reminderSettings.snoozeMinutes * 60_000L,
                         )
                     },
                     onSkip = { showReminderRecord = false },

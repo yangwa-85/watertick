@@ -34,8 +34,8 @@ import androidx.compose.ui.window.DialogProperties
 /**
  * 桌面端提醒弹窗：提醒即录入，不再走系统通知。
  *
- * 只做一件事——选水量 → 记一笔；另外给「稍后 10 分钟」和「跳过本次」两个出口，
- * 既不强迫用户立刻喝，也不会因为没处理就一直卡在屏幕上。
+ * 只做一件事——选水量 → 记一笔；另外给「稍后 N 分钟」和「跳过本次」两个出口，
+ * 「稍后」只顺延这一轮，不会让下一轮常规提醒也跟着推迟。
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -44,6 +44,7 @@ fun ReminderRecordDialog(
     quickAmounts: List<Int>,
     drinkOptions: List<String>,
     initialDrink: String,
+    snoozeMinutes: Int,
     onRecord: (amountMl: Int, drink: String) -> Unit,
     onSnooze: () -> Unit,
     onSkip: () -> Unit,
@@ -141,7 +142,7 @@ fun ReminderRecordDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onSnooze) { Text("稍后 10 分钟") }
+            TextButton(onClick = onSnooze) { Text("稍后 $snoozeMinutes 分钟") }
         },
         dismissButton = {
             TextButton(onClick = onSkip) { Text("跳过本次") }

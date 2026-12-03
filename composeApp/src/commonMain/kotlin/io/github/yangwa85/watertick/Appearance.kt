@@ -30,6 +30,7 @@ enum class VesselAccessory(val id: String, val label: String, val cupOnly: Boole
     STRAW("straw", "吸管", cupOnly = true),
     UMBRELLA("umbrella", "小纸伞", cupOnly = true),
     LEMON("lemon", "柠檬片"),
+    ORANGE("orange", "橙片"),
     FLOWER("flower", "小花"),
     ICE("ice", "冰块"),
     MINT("mint", "薄荷叶"),

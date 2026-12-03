@@ -7,8 +7,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -21,7 +23,15 @@ fun WaterBackdrop(modifier: Modifier = Modifier) {
     val line = MaterialTheme.colorScheme.outlineVariant
 
     Canvas(modifier = modifier.fillMaxSize()) {
-        drawRect(color = background)
+        // 顶到底的极浅水色渐变，给近乎纯白的底色一点纵深
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(
+                    background,
+                    lerp(background, pale, 0.55f),
+                ),
+            ),
+        )
 
         drawCircle(
             color = pale.copy(alpha = 0.32f),

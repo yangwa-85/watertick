@@ -26,6 +26,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
                     val now = Clock.System.now().toEpochMilliseconds()
                     repository.addEntry(amountMl = amountMl, drinkType = "白水", occurredAt = now)
                     ReminderNotificationHelper.cancel(context)
+                    // 已经喝了，取消可能还挂着的延后提醒
+                    ReminderAlarmScheduler.cancelSnooze()
                     showToast(context, "已记录 $amountMl ml")
                 }
 
@@ -37,6 +39,18 @@ class ReminderActionReceiver : BroadcastReceiver() {
                             return@launch
                         }
                         recordWater(amount)
+                    }
+                    ACTION_SNOOZE -> {
+                        val minutes = intent.getIntExtra(
+                            EXTRA_SNOOZE_MINUTES,
+                            settings.snoozeMinutes,
+                        ).coerceIn(5, 60)
+                        ReminderNotificationHelper.cancel(context)
+                        // 只顺延这一轮，下一轮的常规提醒保持原计划
+                        ReminderAlarmScheduler.scheduleSnooze(
+                            Clock.System.now().toEpochMilliseconds() + minutes * 60_000L,
+                        )
+                        showToast(context, "已延后 $minutes 分钟")
                     }
                     else -> return@launch
                 }
@@ -60,6 +74,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
 
     companion object {
         const val ACTION_RECORD_AMOUNT = "io.github.yangwa85.watertick.action.RECORD_AMOUNT"
+        const val ACTION_SNOOZE = "io.github.yangwa85.watertick.action.SNOOZE_REMINDER"
         const val EXTRA_AMOUNT_ML = "io.github.yangwa85.watertick.extra.AMOUNT_ML"
+        const val EXTRA_SNOOZE_MINUTES = "io.github.yangwa85.watertick.extra.SNOOZE_MINUTES"
     }
 }

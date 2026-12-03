@@ -33,8 +33,6 @@ import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -101,6 +99,7 @@ fun TodayScreen(
     wide: Boolean,
     homeStyle: HomeStyle,
     accessories: Set<VesselAccessory>,
+    showPacingChart: Boolean,
     reminderSettings: ReminderSettings,
     nextReminderAtEpochMillis: Long?,
     syncState: SyncUiState,
@@ -160,7 +159,7 @@ fun TodayScreen(
             start = if (wide) 28.dp else 20.dp,
             end = if (wide) 28.dp else 20.dp,
             top = statusBarTop + if (wide) 12.dp else 6.dp,
-            bottom = if (wide) 26.dp else 210.dp,
+            bottom = if (wide) 26.dp else 150.dp,
         ),
         verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 12.dp),
     ) {
@@ -190,8 +189,6 @@ fun TodayScreen(
                         }
                         EnterFromBottom(index = 2) {
                             DailyStatusStrip(
-                                remaining = (goal - total).coerceAtLeast(0),
-                                progress = progress,
                                 nextReminderLabel = nextReminderLabel,
                                 tip = tip,
                                 onOpenReminder = onOpenReminder,
@@ -202,7 +199,7 @@ fun TodayScreen(
                         modifier = Modifier.weight(0.95f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        if (todayPacingEntries.isNotEmpty()) {
+                        if (showPacingChart && todayPacingEntries.isNotEmpty()) {
                             EnterFromBottom(index = 2) {
                                 TodayPacingChart(
                                     entries = todayPacingEntries,
@@ -239,18 +236,8 @@ fun TodayScreen(
                     }
                 }
             }
-            item {
-                EnterFromBottom(index = 2) {
-                    DailyStatusStrip(
-                        remaining = (goal - total).coerceAtLeast(0),
-                        progress = progress,
-                        nextReminderLabel = nextReminderLabel,
-                        tip = tip,
-                        onOpenReminder = onOpenReminder,
-                    )
-                }
-            }
-            if (todayPacingEntries.isNotEmpty()) {
+            // 手机上节奏图紧跟水杯，放在首屏可见区域；状态条顺延到图表下方
+            if (showPacingChart && todayPacingEntries.isNotEmpty()) {
                 item {
                     EnterFromBottom(index = 2) {
                         TodayPacingChart(
@@ -259,8 +246,18 @@ fun TodayScreen(
                             startMinutes = reminderSettings.activeStartMinutes,
                             endMinutes = reminderSettings.activeEndMinutes,
                             nowMinutes = now.hour * 60 + now.minute,
+                            compact = true,
                         )
                     }
+                }
+            }
+            item {
+                EnterFromBottom(index = 2) {
+                    DailyStatusStrip(
+                        nextReminderLabel = nextReminderLabel,
+                        tip = tip,
+                        onOpenReminder = onOpenReminder,
+                    )
                 }
             }
             // 今日记录由固定在底部的抽屉承载，上拉即可拉出完整记录页面
@@ -308,35 +305,16 @@ private fun HomeHeader(now: kotlinx.datetime.LocalDateTime, syncState: SyncUiSta
         ]
         "${now.monthNumber}月${now.dayOfMonth}日 · $weekday"
     }
+    // 顶部只保留一行日期和同步状态，把首屏留给水杯；「今天」已由底部导航标识
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(
-                dateLabel,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("今天", style = MaterialTheme.typography.headlineMedium)
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier
-                        .padding(top = 4.dp)
-                        .size(7.dp)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.secondary,
-                                ),
-                            ),
-                            CircleShape,
-                        ),
-                )
-            }
-        }
+        Text(
+            dateLabel,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.weight(1f))
         SyncStatusPill(syncState)
     }
@@ -513,8 +491,6 @@ private fun WaterDisplay(
             VesselTexts(
                 total = animatedTotal,
                 goal = goal,
-                progress = animatedProgress,
-                primary = colors.primary,
                 surface = colors.surface,
             )
         }
@@ -600,38 +576,32 @@ fun HomeStylePreview(
 }
 
 @Composable
-private fun VesselTexts(total: Int, goal: Int, progress: Float, primary: Color, surface: Color) {
+private fun VesselTexts(total: Int, goal: Int, surface: Color) {
     // 数字上叠一层柔和的底色阴影，避免被水线生硬地穿过
     val halo = Shadow(color = surface.copy(alpha = 0.9f), blurRadius = 14f)
-    Text(
-        "${(progress * 100).toInt()}%",
-        style = MaterialTheme.typography.displayMedium.copy(shadow = halo),
-        color = primary,
-        textAlign = TextAlign.Center,
-        maxLines = 1,
-    )
-    Spacer(Modifier.height(4.dp))
+    val remaining = (goal - total).coerceAtLeast(0)
+    // 只留两个信息：已喝多少、还差多少；百分比交给水位本身表达
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
             total.formatThousands(),
             fontFamily = MaterialTheme.typography.headlineSmall.fontFamily ?: FontFamily.SansSerif,
-            fontSize = 30.sp,
-            lineHeight = 34.sp,
+            fontSize = 40.sp,
+            lineHeight = 44.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
             style = LocalTextStyle.current.copy(shadow = halo),
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             "ml",
             style = MaterialTheme.typography.titleMedium.copy(shadow = halo),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(bottom = 3.dp),
+            modifier = Modifier.padding(bottom = 5.dp),
         )
     }
     Spacer(Modifier.height(8.dp))
     Text(
-        "目标 ${goal.formatThousands()} ml",
+        if (remaining > 0) "还差 ${remaining.formatThousands()} ml" else "今日目标已完成",
         style = MaterialTheme.typography.titleSmall.copy(shadow = halo),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         textAlign = TextAlign.Center,
@@ -802,6 +772,29 @@ private fun DrawScope.drawLemon(center: Offset, radius: Float) {
         )
     }
     drawCircle(Color.White.copy(alpha = 0.7f), radius * 0.12f, center)
+}
+
+/** 橙片：比柠檬更深一点的暖色果皮，和蓝绿色水面形成互补 */
+private fun DrawScope.drawOrangeSlice(center: Offset, radius: Float) {
+    drawCircle(Color(0xFFE4853C), radius, center)
+    drawCircle(Color(0xFFFBC57B), radius * 0.84f, center)
+    val flesh = radius * 0.68f
+    repeat(8) { index ->
+        val angle = index * 45f * PI.toFloat() / 180f
+        drawLine(
+            color = Color.White.copy(alpha = 0.55f),
+            start = center,
+            end = Offset(center.x + cos(angle) * flesh, center.y + sin(angle) * flesh),
+            strokeWidth = radius * 0.09f,
+        )
+    }
+    drawCircle(
+        color = Color.White.copy(alpha = 0.3f),
+        radius = radius * 0.9f,
+        center = center,
+        style = Stroke(width = radius * 0.06f),
+    )
+    drawCircle(Color.White.copy(alpha = 0.72f), radius * 0.10f, center)
 }
 
 /** 一片薄荷叶 */
@@ -1110,6 +1103,15 @@ private fun DrawScope.drawCup(
             drawLemon(Offset(rightWallAt(lemonY) - radius - d(7f), lemonY), radius)
         }
 
+        // 橙片挂在左侧杯壁偏下的位置，和柠檬上下错开
+        if (VesselAccessory.ORANGE in accessories) {
+            val radius = d(13f)
+            drawOrangeSlice(
+                center = Offset(leftWallAt(height * 0.74f) + radius + d(6f), height * 0.74f),
+                radius = radius,
+            )
+        }
+
         if (VesselAccessory.DROPLETS in accessories) drawDroplets(
             points = listOf(
                 Triple(0.86f, 0.60f, 2.2f),
@@ -1262,6 +1264,15 @@ private fun DrawScope.drawBottle(
             val lemonY = (waterTop + radius * 0.25f)
                 .coerceIn(shoulderBase + radius * 0.5f, height - radius - d(8f))
             drawLemon(Offset(rightWall - radius - d(7f), lemonY), radius)
+        }
+
+        // 橙片沉在左侧瓶身偏下的位置
+        if (VesselAccessory.ORANGE in accessories) {
+            val radius = d(11f)
+            drawOrangeSlice(
+                center = Offset(leftWall + radius + d(7f), height * 0.74f),
+                radius = radius,
+            )
         }
 
         if (VesselAccessory.DROPLETS in accessories) drawDroplets(
@@ -1438,108 +1449,46 @@ private fun DrawScope.drawRing(progress: Float, colors: VesselColors, bodyHeight
 
 @Composable
 private fun DailyStatusStrip(
-    remaining: Int,
-    progress: Float,
     nextReminderLabel: String,
     tip: String,
     onOpenReminder: () -> Unit,
 ) {
-    // 顶部细进度轨：和水里的水位呼应，变化时跟随水面一起缓慢推进
-    val rail by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = Spring.StiffnessLow),
-        label = "status-rail",
-    )
-    val shownRemaining by animateIntAsState(
-        targetValue = remaining,
-        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
-        label = "status-remaining",
-    )
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(AppDimens.cardRadius),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = AppDimens.cardAlpha),
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = AppDimens.cardBorderAlpha),
-        ),
+    // 只留一行：建议 + 下次提醒。剩余量已经在杯子里，不再重复一张卡片
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(AppDimens.cardRadius))
+            .clickable(onClick = onOpenReminder)
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(AppDimens.cardRadius)),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(3.dp)
-                    .background(MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.42f)),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(rail)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.secondary,
-                                ),
-                            ),
-                        ),
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth().height(70.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StatusCell(
-                    icon = Icons.Rounded.WaterDrop,
-                    label = "今天还差",
-                    value = "${shownRemaining.formatThousands()} ml",
-                    modifier = Modifier.weight(1f),
-                )
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(32.dp)
-                        .background(MaterialTheme.colorScheme.outlineVariant),
-                )
-                StatusCell(
-                    icon = Icons.Rounded.Schedule,
-                    label = "下次提醒",
-                    value = nextReminderLabel,
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable(onClick = onOpenReminder),
-                    trailingChevron = true,
-                )
-            }
-            // 智能提示：一行小字
-            HorizontalDivider(
-                modifier = Modifier.padding(horizontal = 14.dp),
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-            )
-            Row(
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Rounded.Lightbulb,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.size(15.dp),
-                )
-                Spacer(Modifier.width(7.dp))
-                Text(
-                    tip,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                )
-            }
-        }
+        Icon(
+            Icons.Rounded.Lightbulb,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            tip,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            modifier = Modifier.weight(1f),
+        )
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "下次 $nextReminderLabel",
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            maxLines = 1,
+        )
+        Icon(
+            Icons.Rounded.ChevronRight,
+            contentDescription = "提醒设置",
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 
@@ -1609,75 +1558,6 @@ private fun smartTip(
     return "$endTime 前$cadence 喝 $perDrink ml 即可达标"
 }
 
-@Composable
-private fun StatusCell(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    value: String,
-    modifier: Modifier = Modifier,
-    trailingChevron: Boolean = false,
-) {
-    val accent = if (trailingChevron) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.primary
-    val accentContainer = if (trailingChevron) {
-        MaterialTheme.colorScheme.secondaryContainer
-    } else {
-        MaterialTheme.colorScheme.primaryContainer
-    }
-    val companion = if (trailingChevron) {
-        MaterialTheme.colorScheme.primaryContainer
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-
-    Row(
-        modifier = modifier.padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(
-                    Brush.linearGradient(
-                        listOf(accentContainer.copy(alpha = 0.95f), companion.copy(alpha = 0.55f)),
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Spacer(Modifier.width(9.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                value,
-                fontFamily = MaterialTheme.typography.headlineSmall.fontFamily ?: FontFamily.SansSerif,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-            )
-        }
-        if (trailingChevron) {
-            Icon(
-                Icons.Rounded.ChevronRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(17.dp),
-            )
-        }
-    }
-}
-
 /**
  * 首页底部的今日喝水记录抽屉：默认只露出把手、标题和一条记录；
  * 在把手上向上拖就能把整页记录拉出来，向下拖、点遮罩或点「收起」收回。
@@ -1694,8 +1574,8 @@ private fun TodayRecordsDrawer(
     val scope = rememberCoroutineScope()
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        // 把手 30 + 标题 42 + 分隔线 1 + 上内边距 4 + 一条记录 40：恰好一条记录，不多露
-        val peekHeight = 117.dp
+        // 收起时只露把手和标题：记录内容上拉后看，把首屏留给水杯和节奏
+        val peekHeight = 64.dp
         val expandedHeight = maxHeight * 0.82f
         val peekPx = with(density) { peekHeight.toPx() }
         val expandedPx = with(density) { expandedHeight.toPx() }
@@ -1795,7 +1675,7 @@ private fun TodayRecordsDrawer(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(30.dp)
+                        .height(24.dp)
                         .clickable { settle(!expanded) }
                         .draggable(
                             orientation = Orientation.Vertical,
@@ -1814,7 +1694,7 @@ private fun TodayRecordsDrawer(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(42.dp)
+                        .height(40.dp)
                         .padding(horizontal = 20.dp)
                         .draggable(
                             orientation = Orientation.Vertical,
@@ -1833,7 +1713,7 @@ private fun TodayRecordsDrawer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (expanded) "收起" else "全部 ${records.size} 条",
+                            if (expanded) "收起" else "${records.size} 条",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1845,39 +1725,10 @@ private fun TodayRecordsDrawer(
                         )
                     }
                 }
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
-                )
-                if (!expanded) {
-                    // 收起状态：不用 LazyColumn（禁滚动时仍会拦截拖拽），改用普通列 + 跟手拖拽，
-                    // 在把手、标题或记录行上往上拉都能展开
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .draggable(
-                                orientation = Orientation.Vertical,
-                                state = dragState,
-                                onDragStopped = onDragStopped,
-                            )
-                            .padding(horizontal = 20.dp),
-                    ) {
-                        if (records.isEmpty()) {
-                            Text(
-                                addHint,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 14.dp),
-                            )
-                        } else {
-                            records.forEach { record ->
-                                CompactRecordRow(record = record, onClick = { onEditRecord(record) })
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                                )
-                            }
-                        }
-                    }
-                } else {
+                if (expanded) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                    )
                     // 展开状态：正常滚动列表，滚到顶部后往下拉收起抽屉
                     LazyColumn(
                         modifier = Modifier
@@ -1886,6 +1737,16 @@ private fun TodayRecordsDrawer(
                             .padding(horizontal = 20.dp),
                         contentPadding = PaddingValues(vertical = 4.dp),
                     ) {
+                        if (records.isEmpty()) {
+                            item {
+                                Text(
+                                    addHint,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(vertical = 14.dp),
+                                )
+                            }
+                        }
                         items(records, key = { it.id }) { record ->
                             CompactRecordRow(record = record, onClick = { onEditRecord(record) })
                             HorizontalDivider(

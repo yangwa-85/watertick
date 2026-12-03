@@ -32,6 +32,39 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 val today = now.toLocalDateTime(TimeZone.currentSystemDefault()).date
                 val nowMs = now.toEpochMilliseconds()
                 val myDeviceId = SyncPreferences.readDeviceId()
+
+                // 延后提醒：用户主动要求稍后再提醒。跳过错峰与跨设备去重，
+                // 只核对是否已完成目标/刚喝过，避免顺延后仍然打扰。
+                if (intent.getBooleanExtra(EXTRA_SNOOZE, false)) {
+                    val nowMinute = now.toLocalDateTime(TimeZone.currentSystemDefault())
+                        .let { it.hour * 60 + it.minute }
+                    val withinActiveWindow = nowMinute in
+                        settings.activeStartMinutes until settings.activeEndMinutes
+                    if (settings.enabled && settings.localEnabled && withinActiveWindow) {
+                        val total = ReminderPlanner.totalForDate(entries, today)
+                        val goalReached = settings.stopAtGoal && total >= goal
+                        val shouldShow = ReminderPlanner.shouldShowProgressReminder(
+                            settings = settings,
+                            at = now,
+                            entries = entries,
+                            dailyGoalMl = goal,
+                        )
+                        // 延后是用户明确要求的，不再套用“喝水后静音”；只有达标才跳过
+                        if (!goalReached && shouldShow) {
+                            runCatching {
+                                ReminderNotificationHelper.showReminder(
+                                    context = context,
+                                    settings = settings,
+                                    totalMl = total,
+                                    goalMl = goal,
+                                )
+                            }
+                        }
+                    }
+                    // 下一轮正常提醒在首次弹窗时已经排好，这里不重排也不写标记
+                    return@launch
+                }
+
                 val plannedTrigger = if (slotKey > 0L) {
                     slotKey
                 } else {
@@ -129,6 +162,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
         const val ACTION_TRIGGER = "io.github.yangwa85.watertick.action.REMINDER_TRIGGER"
         const val EXTRA_SLOT_KEY = "slot_key"
         const val EXTRA_DELAYED = "delayed"
+        const val EXTRA_SNOOZE = "snooze"
         private const val TAG = "ReminderDedup"
     }
 }

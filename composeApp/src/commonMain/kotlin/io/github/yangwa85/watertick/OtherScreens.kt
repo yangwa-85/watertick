@@ -54,6 +54,7 @@ fun SettingsScreen(
     darkMode: AppDarkMode,
     selectedHomeStyle: HomeStyle,
     selectedAccessories: Set<VesselAccessory>,
+    showPacingChart: Boolean,
     dailyGoalMl: Int,
     recordPreferences: RecordPreferences,
     reminderSettings: ReminderSettings,
@@ -65,6 +66,7 @@ fun SettingsScreen(
     onDarkModeSelected: (AppDarkMode) -> Unit,
     onHomeStyleSelected: (HomeStyle) -> Unit,
     onAccessoriesSelected: (Set<VesselAccessory>) -> Unit,
+    onShowPacingChartChanged: (Boolean) -> Unit,
     onDailyGoalSelected: (Int) -> Unit,
     onRecordPreferencesChanged: (RecordPreferences) -> Unit,
     onCreateBackup: suspend () -> String,
@@ -263,6 +265,11 @@ fun SettingsScreen(
                     value = "${recordPreferences.visibleDrinks.size} 种饮品 · " +
                         "${recordPreferences.quickAmounts.size} 个常用量",
                     onClick = { showRecordPreferences = true },
+                )
+                SettingsRow(
+                    title = "今日节奏图",
+                    value = if (showPacingChart) "已显示" else "已隐藏",
+                    onClick = { onShowPacingChartChanged(!showPacingChart) },
                 )
             }
         }

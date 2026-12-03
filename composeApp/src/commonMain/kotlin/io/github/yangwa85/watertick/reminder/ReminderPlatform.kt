@@ -7,6 +7,12 @@ expect object ReminderAlarmScheduler {
 
     /** 从设备延迟核对：Android 需要再排一次闹钟，桌面端在自己的调度协程里延迟 */
     fun scheduleDelayedCheck(triggerAtEpochMillis: Long, slotKey: Long)
+
+    /** 用户点了「延后」：排一次独立的补提醒，不覆盖下一轮正常计划 */
+    fun scheduleSnooze(triggerAtEpochMillis: Long)
+
+    /** 记录喝水后取消尚未触发的补提醒，避免刚喝完又被叫去喝水 */
+    fun cancelSnooze()
 }
 
 expect fun canScheduleExactReminders(): Boolean?

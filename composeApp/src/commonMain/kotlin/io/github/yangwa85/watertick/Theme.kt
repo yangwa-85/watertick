@@ -3,12 +3,14 @@ package io.github.yangwa85.watertick
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -415,12 +417,13 @@ fun HeShuiTheme(
         AppDarkMode.DARK -> true
     }
     val numericFamily = if (theme.roundedNumerals) FontFamily.SansSerif else FontFamily.Serif
+    val colorScheme = if (dark) {
+        theme.darkPalette.darkScheme(accentColor)
+    } else {
+        theme.lightPalette.lightScheme(accentColor)
+    }
     MaterialTheme(
-        colorScheme = if (dark) {
-            theme.darkPalette.darkScheme(accentColor)
-        } else {
-            theme.lightPalette.lightScheme(accentColor)
-        },
+        colorScheme = colorScheme,
         typography = Typography(
             displayMedium = TextStyle(
                 fontFamily = numericFamily,
@@ -472,8 +475,14 @@ fun HeShuiTheme(
             large = RoundedCornerShape(26.dp),
             extraLarge = RoundedCornerShape(32.dp),
         ),
-        content = content,
-    )
+    ) {
+        // 未显式指定颜色的文字跟随主题；否则在深色模式下会退回纯黑
+        CompositionLocalProvider(
+            LocalContentColor provides colorScheme.onBackground,
+        ) {
+            content()
+        }
+    }
 }
 
 /**
