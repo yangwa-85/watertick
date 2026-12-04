@@ -7,7 +7,7 @@
 
 [官网](https://yangwa-85.github.io/watertick/) · [下载最新版](https://github.com/yangwa-85/watertick/releases/latest) · [使用教程](使用教程.md)
 
-<img src="docs/assets/shot-home.png" width="260" alt="喝水时刻首页：今日水位、完成度与下次提醒">
+<img src="docs/assets/shot-home.png" width="240" alt="喝水时刻首页：今日水位、完成度与下次提醒"> <img src="docs/assets/shot-desktop.png" width="600" alt="喝水时刻电脑版：左侧导航、今日水位、饮水节奏与今日流水">
 
 ## 简介
 

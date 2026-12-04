@@ -7,7 +7,7 @@
 
 [Official website](https://yangwa-85.github.io/watertick/) · [Download](https://github.com/yangwa-85/watertick/releases/latest) · [User guide (中文)](https://github.com/yangwa-85/watertick/blob/main/%E4%BD%BF%E7%94%A8%E6%95%99%E7%A8%8B.md)
 
-<img src="docs/assets/shot-home.png" width="260" alt="WaterTick home screen: today's water level, progress and next reminder">
+<img src="docs/assets/shot-home.png" width="240" alt="WaterTick home screen: today's water level, progress and next reminder"> <img src="docs/assets/shot-desktop.png" width="600" alt="WaterTick desktop app: sidebar navigation, today's water level, pacing chart and today's log">
 
 ## Overview
 
