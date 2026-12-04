@@ -70,8 +70,8 @@ android {
         applicationId = "io.github.yangwa85.watertick"
         minSdk = 26
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.2.2"
+        versionCode = 10
+        versionName = "1.2.3"
     }
 
     // 统一调试签名入库：本地与 CI 构建签名一致，覆盖升级不丢数据
@@ -124,7 +124,7 @@ compose.desktop {
                 },
             )
             packageName = "WaterTick"
-            packageVersion = "1.2.2"
+            packageVersion = "1.2.3"
             description = "WaterTick - Hydration Reminder and Tracker"
             vendor = "WaterTick"
             // 桌面端图标与安卓自适应图标同一套视觉：水色渐变底 + 半杯水

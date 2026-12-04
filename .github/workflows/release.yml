@@ -178,13 +178,11 @@ jobs:
 
             ## 本次更新
 
-            - **修复**：跨天后打开应用仍显示昨天数据（电脑收在托盘、手机留在后台时不会自动切换到今天）
-            - **修复**：macOS 点击 Dock 图标只会激活应用、窗口唤不回来
-            - **优化**：桌面端改用软件渲染，长期驻留内存从 1GB 左右降到 150MB 上下
-            - **优化**：全屏提醒重新设计，新增今日进度圆环、倒计时细轨和更清晰的文案
-            - **新增**：全屏提醒里可直接选择「延后 5 / 10 / 15 / 30 分钟」
-            - **新增**：预览提醒与「测试 5 秒后提醒」带倒数，避免重复点击
-            - **优化**：桌面端应用图标与安卓保持一致；「关于」页版本号跟随打包版本自动更新
+            - **修复**：窗口不是全屏时，记录喝水弹窗底部的「记录 xxx ml」被裁掉，导致无法记录
+            - **修复**：矮窗口下时间选择器的表盘会把「确定」按钮挤出屏幕，现在自动切换为输入框
+            - **优化**：桌面窗口增加最小尺寸，默认打开尺寸调整为更合适的 1024×680
+            - **新增**：托盘菜单增加「记录喝水…」，可直接打开录入弹窗，不受快捷水量档位限制
+            - **优化**：项目明确采用 GPL-3.0 开源许可证，README 补充许可说明
 
             - **WaterTick-*-android.apk**：手机安装包，直接安装即可（覆盖安装数据保留，签名一致）
             - **WaterTick-*-windows.zip**：Windows 便携版，解压后双击 `WaterTick.exe`，自带 Java 运行环境，无需安装
@@ -201,13 +199,11 @@ jobs:
 
             ### What's new
 
-            - **Fix**: opening the app the next day could still show yesterday's data (desktop kept in the tray, phone kept in the background)
-            - **Fix**: on macOS, clicking the Dock icon activated the app but never brought the window back
-            - **Improvement**: desktop now uses Skia software rendering; long-running memory dropped from around 1 GB to about 150 MB
-            - **Improvement**: redesigned full-screen reminder with today's progress ring, a countdown bar and clearer copy
-            - **New**: snooze the reminder for 5 / 10 / 15 / 30 minutes directly from the full-screen reminder
-            - **New**: countdown on the "Preview reminder" and "Test reminder in 5 seconds" entries to prevent repeated taps
-            - **Improvement**: desktop app icon now matches Android; the About page reads the packaged version automatically
+            - **Fix**: when the desktop window was not maximized, the "Record xxx ml" button in the record dialog was cut off and could not be reached
+            - **Fix**: on short windows the time picker pushed the confirm buttons off screen; it now switches to a compact input
+            - **Improvement**: minimum window size, plus a more comfortable default size of 1024×680
+            - **New**: "Record a drink…" in the tray menu opens the record dialog directly, without being limited to the quick amounts
+            - **Docs**: the project is now explicitly licensed under GPL-3.0
 
             - **WaterTick-*-android.apk**: install directly over the old version; your data is kept.
             - **WaterTick-*-windows.zip**: unzip and run `WaterTick.exe`; bundled Java runtime, no installation needed.
