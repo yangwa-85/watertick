@@ -196,7 +196,7 @@ jobs:
             - **WaterTick-*-macos.zip**：macOS 预览版，按需补发到本 Release；解压得到 `WaterTick.app`，拖进「应用程序」即可。未签名，首次打开请右键 → 打开
             - **WaterTick-*-linux.zip**：Linux 版，解压后运行 `WaterTick/bin/WaterTick`，需要系统已安装 GTK3
 
-            macOS 版按需构建，可能比其它平台稍晚出现在本页（补发后会自动追加到同一 Release）；Linux 版基于 Ubuntu 构建，其他发行版可能需要自行补运行库。欢迎反馈问题。
+            macOS 版按需构建，可能比其它平台稍晚出现在本页（补发后会自动追加到同一 Release）。如果本 Release 暂时没有 macOS 包，请到最近一个包含 macOS 包的 Release 下载，替换应用即可，数据保留。Linux 版基于 Ubuntu 构建，其他发行版可能需要自行补运行库。欢迎反馈问题。
 
             升级说明：手机直接安装新 apk 覆盖旧版本，数据保留；电脑版解压到新目录替换旧目录即可。
           files: dist/*
