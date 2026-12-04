@@ -1,9 +1,8 @@
 name: Build and Release
 
-# 提交到 main 只做构建校验；推送 v* 标签（或手动触发）才发布正式版本
+# 只有推送 v* 标签或手动触发才构建；普通提交到 main 不跑 CI，节省构建额度
 on:
   push:
-    branches: [ main ]
     tags: [ 'v*' ]
   workflow_dispatch:
 
@@ -50,8 +49,6 @@ jobs:
   build-windows:
     name: Windows desktop
     runs-on: windows-latest
-    # 日常提交只校验 Android；Windows 只在发版时构建，减少排队和额度消耗
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
 
@@ -94,8 +91,6 @@ jobs:
   build-linux:
     name: Linux desktop
     runs-on: ubuntu-latest
-    # 日常提交只校验 Android；Linux 只在发版时构建，减少排队和额度消耗
-    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     steps:
       - uses: actions/checkout@v4
 
@@ -130,7 +125,7 @@ jobs:
     name: Create release
     # macOS 不参与主发布流水线，由 release-macos.yml 手动补发到同一个 Release
     needs: [ build-android, build-windows, build-linux ]
-    # 只有推送 v* 标签或手动触发才发版，普通提交只构建
+    # 只有推送 v* 标签或手动触发才会走到这里
     if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:

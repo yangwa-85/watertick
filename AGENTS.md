@@ -78,8 +78,9 @@ non-ASCII paths. `build-desktop.ps1` enforces this.
 - Never tag or publish a release for a small or routine change on your own. Implement, build and
   verify first, then summarize the change and wait for the repository owner's explicit approval
   before bumping the version, creating a `v*` tag or pushing it. Batch small fixes into one release.
-- Releases are tag-driven: pushing a `v*` tag publishes the Android, Windows and Linux builds;
-  plain pushes to `main` only run the Android build check.
+- Releases are tag-driven: pushing a `v*` tag publishes the Android, Windows and Linux builds.
+  Ordinary pushes to `main` do not trigger CI; verify locally (`build-android.ps1`,
+  `build-desktop.ps1`) before tagging to save build minutes.
 - macOS is a preview and is built on demand, not on every tag: run the `macOS asset` workflow
   (`.github/workflows/release-macos.yml`) with the release tag to append
   `WaterTick-<version>-macos.zip` to that release. Batch macOS builds across several versions or
