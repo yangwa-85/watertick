@@ -127,6 +127,18 @@ compose.desktop {
             packageVersion = "1.2.2"
             description = "WaterTick - Hydration Reminder and Tracker"
             vendor = "WaterTick"
+            // 桌面端图标与安卓自适应图标同一套视觉：水色渐变底 + 半杯水
+            when {
+                hostOsName.contains("win") -> windows {
+                    iconFile.set(project.file("icons/watertick.ico"))
+                }
+                hostOsName.contains("mac") || hostOsName.contains("darwin") -> macOS {
+                    iconFile.set(project.file("icons/watertick.icns"))
+                }
+                else -> linux {
+                    iconFile.set(project.file("src/desktopMain/resources/watertick.png"))
+                }
+            }
         }
     }
 }

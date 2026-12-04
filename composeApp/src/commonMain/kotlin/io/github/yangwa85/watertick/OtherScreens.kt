@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import io.github.yangwa85.watertick.data.RecordPreferences
 import io.github.yangwa85.watertick.reminder.ReminderSettings
 import io.github.yangwa85.watertick.sync.SyncController
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -60,6 +61,7 @@ fun SettingsScreen(
     reminderSettings: ReminderSettings,
     todayTotalMl: Int,
     syncController: SyncController,
+    previewActive: Boolean = false,
     onPreviewReminder: () -> Unit = {},
     onThemeSelected: (AppTheme) -> Unit,
     onAccentSelected: (Color?) -> Unit,
@@ -97,6 +99,19 @@ fun SettingsScreen(
     var autoStartEnabled by remember { mutableStateOf(AutoStart.isEnabled()) }
     var autoStartMessage by remember { mutableStateOf<String?>(null) }
     var autoStartIsError by remember { mutableStateOf(false) }
+    // 预览提醒：全屏窗口打开期间入口禁用并显示倒数，避免重复点击叠出多个窗口
+    var previewCountdown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(previewActive) {
+        if (!previewActive) {
+            previewCountdown = 0
+            return@LaunchedEffect
+        }
+        previewCountdown = 30
+        while (previewCountdown > 0) {
+            delay(1000)
+            previewCountdown--
+        }
+    }
     val syncState by syncController.status.collectAsState()
 
     // 更新检查：手动触发，网络失败或没有发布版本时保持当前版本提示
@@ -319,8 +334,17 @@ fun SettingsScreen(
                 SettingsSection(title = "桌面提醒") {
                     SettingsRow(
                         title = "提醒方式",
-                        value = "独立窗口置顶弹出，不用切回应用",
-                        onClick = onPreviewReminder,
+                        value = if (previewActive) {
+                            if (previewCountdown > 0) {
+                                "预览中，$previewCountdown 秒后自动关闭"
+                            } else {
+                                "预览中"
+                            }
+                        } else {
+                            "独立窗口置顶弹出，不用切回应用"
+                        },
+                        // 预览窗口打开时不可再点，避免重复弹出
+                        onClick = if (previewActive) null else onPreviewReminder,
                     )
                 }
             }

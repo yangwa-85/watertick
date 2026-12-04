@@ -47,7 +47,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -65,11 +64,18 @@ fun RealHistoryScreen(
     onEditRecord: (DrinkRecord) -> Unit,
 ) {
     val zone = TimeZone.currentSystemDefault()
-    val today = remember {
-        Clock.System.now().toLocalDateTime(zone).date
-    }
+    val today = rememberToday()
     var range by rememberSaveable { mutableStateOf("周") }
     var anchorEpochDay by rememberSaveable { mutableIntStateOf(today.toEpochDays()) }
+    // 记录锚点是「哪一天选的」：跨零点时，如果用户当时正停在今天，就自动跟到新的一天；
+    // 已经翻到历史日期则保持不动，避免把用户正在看的页面顶掉。
+    var anchorChosenOnEpochDay by rememberSaveable { mutableIntStateOf(today.toEpochDays()) }
+    LaunchedEffect(today) {
+        if (anchorEpochDay == anchorChosenOnEpochDay) {
+            anchorEpochDay = today.toEpochDays()
+        }
+        anchorChosenOnEpochDay = today.toEpochDays()
+    }
     val anchor = LocalDate.fromEpochDays(anchorEpochDay)
     val byDate = remember(records) {
         records.groupBy { record ->
@@ -119,6 +125,7 @@ fun RealHistoryScreen(
                         onClick = {
                             range = item
                             anchorEpochDay = today.toEpochDays()
+                            anchorChosenOnEpochDay = today.toEpochDays()
                         },
                         label = "${item}视图",
                     )

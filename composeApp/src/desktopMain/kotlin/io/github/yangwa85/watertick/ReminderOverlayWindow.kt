@@ -17,6 +17,7 @@ import io.github.yangwa85.watertick.data.AppContainer
 import io.github.yangwa85.watertick.data.DEFAULT_DAILY_GOAL_ML
 import io.github.yangwa85.watertick.data.RecordPreferences
 import io.github.yangwa85.watertick.data.toDrinkRecord
+import io.github.yangwa85.watertick.reminder.ReminderAlarmScheduler
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
@@ -37,8 +38,9 @@ fun ReminderOverlayWindow(
     val entries by repository.entries.collectAsState(initial = emptyList())
     val dailyGoal by repository.dailyGoal.collectAsState(initial = DEFAULT_DAILY_GOAL_ML)
     val prefs by repository.recordPreferences.collectAsState(initial = RecordPreferences())
-    val todayTotal = remember(entries) {
-        entries.map { it.toDrinkRecord() }
+    val today = rememberToday()
+    val todayTotal = remember(entries, today) {
+        entries.map { it.toDrinkRecord(today) }
             .filter { it.dayOffset == 0 }
             .sumOf { it.amountMl }
     }
@@ -104,6 +106,13 @@ fun ReminderOverlayWindow(
                     onDismiss()
                 },
                 onSkip = onDismiss,
+                onSnooze = { minutes ->
+                    // 只顺延这一轮，下一轮常规提醒仍按原计划
+                    ReminderAlarmScheduler.scheduleSnooze(
+                        Clock.System.now().toEpochMilliseconds() + minutes * 60_000L,
+                    )
+                    onDismiss()
+                },
             )
         }
     }

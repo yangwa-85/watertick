@@ -68,6 +68,7 @@ fun App(
     openRecordRequest: Int = 0,
     reminderRequest: Int = 0,
     reminderMessage: String = "",
+    reminderOverlayVisible: Boolean = false,
     onPreviewReminder: () -> Unit = {},
 ) {
     val initialTheme = remember { AppTheme.fromId(ThemePreferences.readThemeId()) }
@@ -113,7 +114,9 @@ fun App(
                 .map { it.name }
                 .ifEmpty { listOf("白水") }
         }
-        val records = remember(entries) { entries.map { it.toDrinkRecord() } }
+        // 跨零点后要跟着换到新的一天：records 的 dayOffset 依赖「今天」，不能只按 entries 缓存
+        val today = rememberToday()
+        val records = remember(entries, today) { entries.map { it.toDrinkRecord(today) } }
         val todayTotalMl = remember(records) {
             records.filter { it.dayOffset == 0 }.sumOf { it.amountMl }
         }
@@ -125,7 +128,7 @@ fun App(
             val json = runCatching { repository.createBackupJson() }.getOrNull() ?: return@LaunchedEffect
             writeAutoBackupIfEnabled(json)
         }
-        val scheduledReminderAt = remember(reminderSettings, entries, dailyGoal) {
+        val scheduledReminderAt = remember(reminderSettings, entries, dailyGoal, today) {
             ReminderPlanner.nextTrigger(
                 settings = reminderSettings,
                 now = Clock.System.now(),
@@ -394,6 +397,7 @@ fun App(
                                         reminderSettings = reminderSettings,
                                         todayTotalMl = todayTotalMl,
                                         syncController = syncController,
+                                        previewActive = reminderOverlayVisible,
                                         onPreviewReminder = onPreviewReminder,
                                         onRecordPreferencesChanged = { preferences ->
                                             scope.launch { repository.saveRecordPreferences(preferences) }

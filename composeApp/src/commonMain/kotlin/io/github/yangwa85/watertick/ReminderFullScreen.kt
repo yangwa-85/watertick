@@ -4,28 +4,39 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.WaterDrop
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,13 +47,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.yangwa85.watertick.data.QuickAmounts
+import io.github.yangwa85.watertick.reminder.SnoozeOptions
 import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
 
 /**
  * 桌面端全屏提醒遮罩：磨砂背景 + 中央录入卡片，代替系统通知。
@@ -51,7 +69,7 @@ import kotlinx.coroutines.delay
  * - 磨砂遮罩铺满整屏，几团柔和光晕营造平静感，而不是刺眼的纯色蒙层
  * - 顶部胶囊显示自动关闭倒计时，到点自动跳过，不会一直卡住用户
  * - 水量区与 App 内记录页保持一致：快捷量填数值 + 大数字两侧 ±50 步进 + 确认记录
- * - 底部「跳过」明确出口，不强迫喝水
+ * - 底部提供快捷延后（5/10/15/30 分钟）与「跳过本次」，不想现在喝也能顺手处理
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -63,6 +81,8 @@ fun ReminderFullScreen(
     autoCloseSeconds: Int = 30,
     onRecord: (amountMl: Int) -> Unit,
     onSkip: () -> Unit,
+    snoozeOptions: List<Int> = SnoozeOptions,
+    onSnooze: (minutes: Int) -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     var remaining by remember(message) { mutableIntStateOf(autoCloseSeconds) }
@@ -93,159 +113,211 @@ fun ReminderFullScreen(
     val progressAnim by animateFloatAsState(
         targetValue = progress,
         animationSpec = tween(durationMillis = 500),
+        label = "reminder-progress",
     )
+    val shownAmount by animateIntAsState(
+        targetValue = amount,
+        animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+        label = "reminder-amount",
+    )
+    val remainingMl = (dailyGoalMl - todayTotalMl).coerceAtLeast(0)
+    val countdownFraction = (remaining.toFloat() / autoCloseSeconds.coerceAtLeast(1)).coerceIn(0f, 1f)
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            // 浅色磨砂底：透明度高，仍能隐约看到后面的内容
-            .background(scheme.surface.copy(alpha = 0.82f))
+            // 浅色竖向渐变：保留背后的模糊感，同时让中央卡片更聚焦
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        scheme.surface.copy(alpha = 0.92f),
+                        scheme.surfaceVariant.copy(alpha = 0.88f),
+                    ),
+                ),
+            )
             .clickable(onClick = onSkip),
         contentAlignment = Alignment.Center,
     ) {
-        // 柔和光晕：纯装饰，clickable 不会挡住卡片（卡片在后绘制）
+        // 小屏或高缩放下卡片可能放不下：限高并允许滚动，避免内容被裁掉
+        val cardMaxHeight = (maxHeight - 48.dp).coerceAtLeast(320.dp)
+        // 柔和光晕：纯装饰，点击会穿透到外层遮罩
         GlowOrb(
-            color = scheme.primary.copy(alpha = 0.18f),
-            size = 300.dp,
-            modifier = Modifier.align(Alignment.TopStart).padding(start = 60.dp, top = 40.dp),
+            color = scheme.primary.copy(alpha = 0.16f),
+            size = 420.dp,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 10.dp),
         )
         GlowOrb(
-            color = scheme.tertiary.copy(alpha = 0.14f),
-            size = 260.dp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(end = 80.dp, top = 80.dp),
-        )
-        GlowOrb(
-            color = scheme.secondary.copy(alpha = 0.12f),
+            color = scheme.tertiary.copy(alpha = 0.12f),
             size = 340.dp,
-            modifier = Modifier.align(Alignment.BottomStart).padding(start = 120.dp, bottom = 30.dp),
+            modifier = Modifier.align(Alignment.TopEnd).padding(end = 60.dp, top = 60.dp),
         )
         GlowOrb(
-            color = scheme.primary.copy(alpha = 0.12f),
-            size = 280.dp,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 140.dp, bottom = 60.dp),
+            color = scheme.secondary.copy(alpha = 0.10f),
+            size = 460.dp,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 100.dp, bottom = 10.dp),
         )
 
-        // 顶部自动关闭倒计时
         Box(
             modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = 44.dp)
-                .clip(RoundedCornerShape(50))
-                .background(scheme.surfaceVariant.copy(alpha = 0.9f))
-                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(50))
-                .padding(horizontal = 18.dp, vertical = 7.dp),
-        ) {
-            Text(
-                "$remaining 秒后自动关闭",
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-            )
-        }
-
-        // 中央录入卡片
-        Column(
-            modifier = Modifier
-                .widthIn(max = 480.dp)
-                .padding(horizontal = 28.dp)
-                .clip(RoundedCornerShape(28.dp))
+                .widthIn(max = 460.dp)
+                .padding(horizontal = 24.dp)
+                .heightIn(max = cardMaxHeight)
+                .clip(RoundedCornerShape(30.dp))
                 .background(scheme.surface)
-                .border(1.dp, scheme.outlineVariant, RoundedCornerShape(28.dp))
-                .padding(horizontal = 32.dp, vertical = 30.dp)
+                .border(1.dp, scheme.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(30.dp))
+                // 吃掉卡片范围内的点击，避免误触遮罩直接跳过
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
                 ) {},
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Text(
-                "喝么么",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-                color = scheme.primary,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                message.ifBlank { "水不是因为喝太多，反而可能是喝得太少" },
-                style = MaterialTheme.typography.bodyMedium,
-                color = scheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-
-            // 今日进度
             Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 32.dp, vertical = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                // 顶部：标题 + 倒计时
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Text(
-                        "今日已记 $todayTotalMl ml",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                    Text(
-                        "目标 $dailyGoalMl ml",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = scheme.onSurfaceVariant,
-                    )
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(scheme.surfaceVariant),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(progressAnim)
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(scheme.primary),
-                    )
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(scheme.primary.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Rounded.WaterDrop,
+                            contentDescription = null,
+                            tint = scheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "喝水时间",
+                            style = MaterialTheme.typography.titleSmall.copy(
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = scheme.onSurface,
+                        )
+                        Text(
+                            "$remaining 秒后自动跳过",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = scheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        )
+                    }
                 }
-            }
 
-            // 常用量：和记录页一样，点一下只是填数值，不直接提交
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                amounts.forEach { preset ->
-                    ChoiceChip(
-                        label = "$preset ml",
-                        selected = amount == preset,
-                        onClick = { amount = preset },
-                    )
-                }
-            }
-
-            // 容量是这块的主角：中间大数字，两侧圆形步进（与记录页同一套组件、同样 ±50）
-            val shownAmount by animateIntAsState(
-                targetValue = amount,
-                animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-                label = "reminder-amount",
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StepButton(
-                    label = "−",
-                    enabled = amount > QuickAmounts.MIN_ML,
-                    onClick = {
-                        amount = (amount - QuickAmounts.STEP_ML).coerceAtLeast(QuickAmounts.MIN_ML)
-                    },
+                Spacer(Modifier.height(22.dp))
+                Text(
+                    "喝口水，歇一会儿",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    color = scheme.onSurface,
+                    textAlign = TextAlign.Center,
                 )
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    message.ifBlank { "不用等到口渴，抿几口也算数" },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = scheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+
+                Spacer(Modifier.height(22.dp))
+                // 今日进度：左侧圆环，右侧还差多少
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ReminderProgressRing(
+                        progress = progressAnim,
+                        color = scheme.primary,
+                        track = scheme.surfaceVariant,
+                    )
+                    Spacer(Modifier.width(20.dp))
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            if (dailyGoalMl > 0) "还差 $remainingMl ml" else "今日已记 $todayTotalMl ml",
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = scheme.primary,
+                        )
+                        Text(
+                            if (dailyGoalMl > 0) {
+                                "已喝 $todayTotalMl ml · 目标 $dailyGoalMl ml"
+                            } else {
+                                "还没有设置每日目标"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = scheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(22.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "这次喝多少",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Text(
+                        "±${QuickAmounts.STEP_ML} ml 微调",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = scheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                // 常用量：和记录页一样，点一下只是填数值，不直接提交
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    amounts.forEach { preset ->
+                        ChoiceChip(
+                            label = "$preset ml",
+                            selected = amount == preset,
+                            onClick = { amount = preset },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(10.dp))
+                // 容量是这块的主角：中间大数字，两侧圆形步进（与记录页同一套组件）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    StepButton(
+                        label = "−",
+                        enabled = amount > QuickAmounts.MIN_ML,
+                        onClick = {
+                            amount = (amount - QuickAmounts.STEP_ML).coerceAtLeast(QuickAmounts.MIN_ML)
+                        },
+                    )
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
                             text = shownAmount.toString(),
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.displayMedium.copy(
+                                fontWeight = FontWeight.Bold,
+                            ),
                             color = scheme.primary,
                         )
                         Spacer(Modifier.width(4.dp))
@@ -256,43 +328,128 @@ fun ReminderFullScreen(
                             modifier = Modifier.padding(bottom = 9.dp),
                         )
                     }
-                    Text(
-                        text = "每次调整 ${QuickAmounts.STEP_ML} ml",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = scheme.onSurfaceVariant.copy(alpha = 0.75f),
+                    StepButton(
+                        label = "+",
+                        enabled = amount < QuickAmounts.MAX_ML,
+                        onClick = {
+                            amount = (amount + QuickAmounts.STEP_ML).coerceAtMost(QuickAmounts.MAX_ML)
+                        },
                     )
                 }
-                StepButton(
-                    label = "+",
-                    enabled = amount < QuickAmounts.MAX_ML,
-                    onClick = {
-                        amount = (amount + QuickAmounts.STEP_ML).coerceAtMost(QuickAmounts.MAX_ML)
-                    },
-                )
+
+                Spacer(Modifier.height(20.dp))
+                // 记录：一步确认，避免误触直接写库
+                Button(
+                    onClick = { onRecord(amount) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    shape = RoundedCornerShape(16.dp),
+                ) {
+                    Text(
+                        "记录 $amount ml",
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                // 快捷延后：现在不想喝时，点一下就顺延，不用再进设置
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "稍后提醒",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = scheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        snoozeOptions.forEach { minutes ->
+                            ChoiceChip(
+                                label = "$minutes 分钟",
+                                selected = false,
+                                onClick = { onSnooze(minutes) },
+                            )
+                        }
+                    }
+                }
+                TextButton(onClick = onSkip) {
+                    Text(
+                        "跳过本次",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = scheme.onSurfaceVariant,
+                    )
+                }
             }
 
-            // 记录：一步确认，避免误触直接写库
-            Button(
-                onClick = { onRecord(amount) },
+            // 顶部倒计时细轨：随剩余时间收缩，比纯文字更有「在走」的感觉
+            Box(
                 modifier = Modifier
+                    .align(Alignment.TopCenter)
                     .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(16.dp),
+                    .height(3.dp)
+                    .background(scheme.surfaceVariant.copy(alpha = 0.7f)),
             ) {
-                Text(
-                    "记这一笔 · $amount ml",
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(countdownFraction)
+                        .fillMaxHeight()
+                        .background(scheme.primary.copy(alpha = 0.35f)),
                 )
             }
+        }
+    }
+}
 
+/** 今日完成度圆环：中间显示百分比，外圈随进度推进 */
+@Composable
+private fun ReminderProgressRing(
+    progress: Float,
+    color: Color,
+    track: Color,
+) {
+    Box(modifier = Modifier.size(92.dp), contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val strokeWidth = 9.dp.toPx()
+            val inset = strokeWidth / 2f
+            val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+            drawArc(
+                color = track,
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = Offset(inset, inset),
+                size = arcSize,
+                style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+            )
+            if (progress > 0.001f) {
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    topLeft = Offset(inset, inset),
+                    size = arcSize,
+                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round),
+                )
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                "跳过 →",
-                style = MaterialTheme.typography.labelLarge,
-                color = scheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable(onClick = onSkip)
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                "${(progress * 100).roundToInt()}%",
+                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                color = color,
+            )
+            Text(
+                "今日",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

@@ -6,13 +6,16 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import io.github.yangwa85.watertick.reminder.DesktopReminderTray
 import kotlinx.coroutines.delay
+import java.awt.Desktop
 import java.awt.Frame
+import java.awt.desktop.AppReopenedListener
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
@@ -101,6 +104,20 @@ private fun launchApp(startInTray: Boolean) = application {
                 restoreRequest++
             }
         }
+        // macOS：窗口收进托盘后，点 Dock 图标只会激活应用（左上角出现应用名），
+        // Compose 不会自动把隐藏的窗口叫回来；接住系统的 reopen 事件手动恢复。
+        if (System.getProperty("os.name").orEmpty().startsWith("Mac", ignoreCase = true)) {
+            runCatching {
+                Desktop.getDesktop().addAppEventListener(
+                    AppReopenedListener {
+                        SwingUtilities.invokeLater {
+                            windowVisible = true
+                            restoreRequest++
+                        }
+                    },
+                )
+            }
+        }
     }
 
     Window(
@@ -116,6 +133,8 @@ private fun launchApp(startInTray: Boolean) = application {
         },
         visible = windowVisible,
         title = "喝水时刻 · WaterTick",
+        // 标题栏 / 任务栏图标与安装包图标保持一致（安装包图标由 build.gradle.kts 指定）
+        icon = painterResource("watertick.png"),
         state = rememberWindowState(width = 840.dp, height = 450.dp),
     ) {
         // WindowScope 里的 window 就是底层 ComposeWindow（java.awt.Frame）
@@ -145,6 +164,7 @@ private fun launchApp(startInTray: Boolean) = application {
             initialDestination = previewDestination,
             reminderRequest = 0,
             reminderMessage = reminderMessage,
+            reminderOverlayVisible = showReminderOverlay,
             onPreviewReminder = previewReminder,
         )
     }

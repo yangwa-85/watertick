@@ -81,8 +81,7 @@ fun ReminderScreen(
     dailyGoalMl: Int,
     onSettingsChanged: (ReminderSettings) -> Unit,
 ) {
-    val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
-    val todayEpochDay = remember { now.date.toEpochDays().toLong() }
+    val todayEpochDay = rememberToday().toEpochDays().toLong()
     // 计划状态跟随 initialSettings（即数据库/云端的最新值）：
     // 重新进入页面时不恢复旧的内存状态，避免把其他设备同步来的计划覆盖掉
     var enabled by remember(initialSettings) { mutableStateOf(initialSettings.enabled) }
@@ -105,6 +104,14 @@ fun ReminderScreen(
     var notificationAmounts by remember(initialSettings) { mutableStateOf(initialSettings.notificationAmounts) }
     var snoozeMinutes by remember(initialSettings) { mutableStateOf(initialSettings.snoozeMinutes) }
     var showPreview by rememberSaveable { mutableStateOf(false) }
+    // 测试提醒：点击后倒数 5 秒，明确告诉用户什么时候会弹，期间不能重复点击
+    var testCountdown by remember { mutableIntStateOf(0) }
+    LaunchedEffect(testCountdown > 0) {
+        while (testCountdown > 0) {
+            delay(1000)
+            testCountdown--
+        }
+    }
     var showNotificationAmountsDialog by rememberSaveable { mutableStateOf(false) }
     var activeStart by remember(initialSettings) { mutableStateOf(initialSettings.activeStartMinutes) }
     var activeEnd by remember(initialSettings) { mutableStateOf(initialSettings.activeEndMinutes) }
@@ -481,8 +488,18 @@ fun ReminderScreen(
                                 ReminderAlarmScheduler.scheduleNext(
                                     Clock.System.now().toEpochMilliseconds() + 5_000,
                                 )
+                                testCountdown = 5
                             },
-                            label = { Text("测试 5 秒后提醒") },
+                            enabled = testCountdown == 0,
+                            label = {
+                                Text(
+                                    if (testCountdown > 0) {
+                                        "已安排 · $testCountdown 秒后提醒"
+                                    } else {
+                                        "测试 5 秒后提醒"
+                                    },
+                                )
+                            },
                         )
                     }
                     if (showPreview) {
@@ -563,7 +580,10 @@ fun ReminderScreen(
         TimeField.END -> activeEnd
         TimeField.LUNCH_START -> lunchStart
         TimeField.LUNCH_END -> lunchEnd
-        else -> nextSuggestedTime(now, fixedTimes)
+        else -> nextSuggestedTime(
+            Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()),
+            fixedTimes,
+        )
     }
     timeField?.let { field ->
         TimePickerDialog(

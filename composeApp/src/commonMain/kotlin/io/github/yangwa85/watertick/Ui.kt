@@ -28,6 +28,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
 
 /**
  * 全 App 共用的形状、留白与动效基准。
@@ -70,6 +75,34 @@ object AppMotion {
 
     /** 首屏分段入场的间隔 */
     const val stagger = 55
+}
+
+/**
+ * 当前自然日，跨过零点后自动更新。
+ *
+ * 桌面端常驻托盘、手机端常驻后台时组合不会重建；如果「今天」只在首次组合时取一次，
+ * 第二天再打开窗口仍会按昨天的日期算 dayOffset，首页/历史会继续显示昨天的数据。
+ */
+@Composable
+fun rememberToday(): LocalDate {
+    fun currentDate() = Clock.System.now()
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+        .date
+
+    var today by remember { mutableStateOf(currentDate()) }
+    // 每次重组都顺手核对一次：App 从后台回到前台、或任何交互触发重组时能立刻纠正，
+    // 不用等下面 30 秒的定时器
+    val current = currentDate()
+    SideEffect { if (current != today) today = current }
+    LaunchedEffect(Unit) {
+        while (true) {
+            // 30 秒核对一次：桌面端收在托盘里没有重组，只能靠定时器跟上跨零点
+            delay(30_000)
+            val latest = currentDate()
+            if (latest != today) today = latest
+        }
+    }
+    return today
 }
 
 /**
