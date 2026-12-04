@@ -73,7 +73,7 @@ Grab the latest build from [GitHub Releases](https://github.com/yangwa-85/watert
 - **`WaterTick-*-macos.zip`** — unzip and move `WaterTick.app` to Applications. The app is unsigned, so open it with right-click → Open the first time. Built for Apple Silicon.
 - **`WaterTick-*-linux.zip`** — unzip and run `WaterTick/bin/WaterTick`; requires GTK3.
 
-Releases are tag-driven: pushing a `v*` tag publishes all four builds; ordinary pushes to `main` only run the build check.
+Releases are tag-driven: pushing a `v*` tag publishes the Android, Windows and Linux builds; the macOS preview is built on demand from the `macOS asset` workflow and appended to the same release. Ordinary pushes to `main` only run the Android build check.
 
 ## Build from source
 

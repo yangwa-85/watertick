@@ -73,7 +73,7 @@ macOS 和 Linux 版由 CI 用同一套 Compose JVM 桌面目标构建，未签�
 - **`WaterTick-*-macos.zip`**：解压得到 `WaterTick.app`，拖进「应用程序」。未签名，首次打开请右键 → 打开；构建为 Apple Silicon 版本。
 - **`WaterTick-*-linux.zip`**：解压后运行 `WaterTick/bin/WaterTick`，需要系统已安装 GTK3。
 
-发版由 tag 驱动：推送 `v*` 标签会同时发布四个平台的产物；普通提交到 `main` 只做构建校验。
+发版由 tag 驱动：推送 `v*` 标签会发布 Android、Windows 和 Linux 的产物；macOS 预览版按需通过 `macOS asset` 工作流构建并追加到同一个 Release。普通提交到 `main` 只做 Android 构建校验。
 
 ## 从源码构建
 
