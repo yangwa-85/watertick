@@ -199,6 +199,29 @@ jobs:
             macOS 版按需构建，可能比其它平台稍晚出现在本页（补发后会自动追加到同一 Release）。如果本 Release 暂时没有 macOS 包，请到最近一个包含 macOS 包的 Release 下载，替换应用即可，数据保留。Linux 版基于 Ubuntu 构建，其他发行版可能需要自行补运行库。欢迎反馈问题。
 
             升级说明：手机直接安装新 apk 覆盖旧版本，数据保留；电脑版解压到新目录替换旧目录即可。
+
+            ---
+
+            WaterTick ${{ needs.build-android.outputs.version }} · Android + Windows / macOS / Linux desktop.
+
+            ### What's new
+
+            - **Fix**: opening the app the next day could still show yesterday's data (desktop kept in the tray, phone kept in the background)
+            - **Fix**: on macOS, clicking the Dock icon activated the app but never brought the window back
+            - **Improvement**: desktop now uses Skia software rendering; long-running memory dropped from around 1 GB to about 150 MB
+            - **Improvement**: redesigned full-screen reminder with today's progress ring, a countdown bar and clearer copy
+            - **New**: snooze the reminder for 5 / 10 / 15 / 30 minutes directly from the full-screen reminder
+            - **New**: countdown on the "Preview reminder" and "Test reminder in 5 seconds" entries to prevent repeated taps
+            - **Improvement**: desktop app icon now matches Android; the About page reads the packaged version automatically
+
+            - **WaterTick-*-android.apk**: install directly over the old version; your data is kept.
+            - **WaterTick-*-windows.zip**: unzip and run `WaterTick.exe`; bundled Java runtime, no installation needed.
+            - **WaterTick-*-macos.zip**: macOS preview, built on demand and appended to this release. Unzip and move `WaterTick.app` to Applications; it is unsigned, so use right-click → Open the first time.
+            - **WaterTick-*-linux.zip**: unzip and run `WaterTick/bin/WaterTick`; GTK3 is required.
+
+            The macOS preview is built on demand and may lag behind the other platforms. If this release has no macOS zip yet, use the most recent release that includes one — replacing the app keeps your data. The Linux build targets Ubuntu and may need extra runtime libraries on other distributions.
+
+            Upgrade: install the new APK over the old one (data kept); on desktop, unzip the new build and replace the old directory.
           files: dist/*
           generate_release_notes: true
           prerelease: ${{ contains(needs.build-android.outputs.version, 'preview') }}

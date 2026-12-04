@@ -86,6 +86,7 @@ non-ASCII paths. `build-desktop.ps1` enforces this.
   ship them when desktop behavior changes; reusing an existing tag does not bump versions.
 - If a release ships without macOS, say so in the release notes; the macOS asset can be appended
   to the same release later once its build finishes.
+- Release notes are bilingual: Chinese first, then an English section covering the same changes.
 - Comments and documentation are written in Chinese, matching the existing codebase.
 - Do not commit build outputs, `.tools/`, `dist/`, logs or IDE files — see `.gitignore`.
 - `signing/debug.keystore` is the shared debug keystore so debug APKs can be installed over
