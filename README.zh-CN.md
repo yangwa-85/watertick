@@ -128,3 +128,9 @@ docs/                        官网（通过 GitHub Pages 发布）
 ## 参与贡献
 
 欢迎提交 Issue 和 Pull Request。界面文案保持中文一致；提交前请至少跑通 `./build-android.ps1` 与 `./run-desktop.ps1`；不要入库构建产物、`.tools/`、`dist/`，以及除共享 debug keystore 之外的签名材料。仓库约定见 [AGENTS.md](AGENTS.md)。
+
+## 开源许可
+
+WaterTick 是基于 **GNU 通用公共许可证第 3 版（GPL-3.0-only）** 发布的自由软件，完整条款见 [LICENSE](LICENSE)。
+
+你可以使用、研究、修改和再分发代码，包括用于商业用途，但衍生作品必须以同一许可证发布并提供源码。GitHub Releases 里的二进制只是为了方便普通用户，源码才是权威版本。

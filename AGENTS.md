@@ -89,6 +89,8 @@ non-ASCII paths. `build-desktop.ps1` enforces this.
   to the same release later once its build finishes.
 - Release notes are bilingual: Chinese first, then an English section covering the same changes.
 - Comments and documentation are written in Chinese, matching the existing codebase.
+- The project is licensed under **GPL-3.0-only** (`LICENSE`). Keep derivative distributions under the same
+  license and do not change the license without the repository owner's explicit approval.
 - Do not commit build outputs, `.tools/`, `dist/`, logs or IDE files — see `.gitignore`.
 - `signing/debug.keystore` is the shared debug keystore so debug APKs can be installed over
   each other. Never add release keystores, passwords or tokens to the repository.

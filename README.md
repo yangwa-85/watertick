@@ -130,3 +130,11 @@ Design and product documents are in Chinese:
 ## Contributing
 
 Issues and pull requests are welcome. Please keep the existing Chinese UI copy consistent, run `./build-android.ps1` and `./run-desktop.ps1` before opening a PR, and do not commit build outputs, `.tools/`, `dist/` or signing material beyond the shared debug keystore. See [AGENTS.md](AGENTS.md) for repository conventions.
+
+## License
+
+WaterTick is free software licensed under the **GNU General Public License v3.0 (GPL-3.0-only)**. See [LICENSE](LICENSE) for the full text.
+
+Copyright (C) 2026 WaterTick contributors.
+
+You may use, study, modify and redistribute the code, including commercially, as long as derivative works are distributed under the same license and their source is made available. The binaries in GitHub Releases are a convenience build; the source is the authoritative version.
