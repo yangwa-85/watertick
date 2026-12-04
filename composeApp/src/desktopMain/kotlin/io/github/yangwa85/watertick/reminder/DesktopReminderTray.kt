@@ -41,16 +41,19 @@ object DesktopReminderTray {
     private var menu: TrayMenu? = null
     private var lastDismissAt = 0L
     private var onOpenWindow: (() -> Unit)? = null
+    private var onOpenRecord: (() -> Unit)? = null
     private var onExitApp: (() -> Unit)? = null
     private var onReminder: ((String) -> Unit)? = null
 
-    /** 由窗口层注入：托盘菜单打开窗口 / 真正退出 / 到点弹出录入页 */
+    /** 由窗口层注入：托盘菜单打开窗口 / 打开录入弹窗 / 真正退出 / 到点弹出录入页 */
     fun setHandlers(
         openWindow: () -> Unit,
         exitApp: () -> Unit,
         onReminder: (String) -> Unit = {},
+        openRecord: () -> Unit = {},
     ) {
         this.onOpenWindow = openWindow
+        this.onOpenRecord = openRecord
         this.onExitApp = exitApp
         this.onReminder = onReminder
     }
@@ -96,6 +99,8 @@ object DesktopReminderTray {
 
     private fun buildEntries(): List<TrayEntry> = buildList {
         add(TrayEntry("打开喝水时刻窗口") { onOpenWindow?.invoke() })
+        // 托盘里的快捷水量是固定档位，想记自定义量时直接打开录入弹窗
+        add(TrayEntry("记录喝水…") { onOpenRecord?.invoke() })
         add(TrayEntry(null))
         DefaultNotificationAmounts.forEach { amount ->
             add(TrayEntry("记录 $amount ml") { quickRecord(amount) })

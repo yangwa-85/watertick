@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yangwa85.watertick.data.AppContainer
 import io.github.yangwa85.watertick.data.DEFAULT_DAILY_GOAL_ML
@@ -309,6 +310,8 @@ fun App(
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val wide = maxWidth >= 800.dp
+            // 存成局部变量：后面在嵌套 lambda（弹窗内容）里不能直接用 BoxWithConstraintsScope.maxHeight
+            val windowMaxHeight = maxHeight
             WaterBackdrop()
 
             Scaffold(
@@ -384,6 +387,7 @@ fun App(
                                         onSettingsChanged = { updated ->
                                             scope.launch { repository.saveReminderSettings(updated) }
                                         },
+                                        windowHeight = windowMaxHeight,
                                     )
                                     Destination.SETTINGS -> SettingsScreen(
                                         selectedTheme = appTheme,
@@ -457,14 +461,19 @@ fun App(
                             )
                         },
                         text = {
-                            AddRecordContent(
-                                preferences = recordPreferences,
-                                initialRecord = editingRecord,
-                                onSave = ::addRecord,
-                                onDelete = editingRecord?.let { record ->
-                                    { deleteRecord(record) }
-                                },
-                            )
+                            // 桌面窗口不够高时，AlertDialog 会裁掉底部内容；
+                            // 限高并允许滚动，保证「记录 xxx ml」始终能滚到。
+                            DialogScrollableContent(windowHeight = windowMaxHeight) {
+                                AddRecordContent(
+                                    preferences = recordPreferences,
+                                    initialRecord = editingRecord,
+                                    onSave = ::addRecord,
+                                    onDelete = editingRecord?.let { record ->
+                                        { deleteRecord(record) }
+                                    },
+                                    windowHeight = windowMaxHeight,
+                                )
+                            }
                         },
                     )
                 } else {
@@ -501,6 +510,7 @@ fun App(
                                 onDelete = editingRecord?.let { record ->
                                     { deleteRecord(record) }
                                 },
+                                windowHeight = windowMaxHeight,
                             )
                         }
                     }
@@ -812,6 +822,7 @@ private fun AddRecordContent(
     initialRecord: DrinkRecord? = null,
     onSave: (RecordDraft) -> Unit,
     onDelete: (() -> Unit)? = null,
+    windowHeight: Dp = 720.dp,
 ) {
     val now = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()) }
     val initialDateTime = remember(initialRecord?.id) {
@@ -1046,6 +1057,7 @@ private fun AddRecordContent(
                 minute = selectedMinute
                 showTimePicker = false
             },
+            windowHeight = windowHeight,
         )
     }
 

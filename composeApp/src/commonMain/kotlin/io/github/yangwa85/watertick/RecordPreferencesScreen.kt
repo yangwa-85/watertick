@@ -322,7 +322,7 @@ private fun DrinkEditDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (drink == null) "添加饮品" else "编辑饮品") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            DialogScrollableContent(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { if (it.length <= 12) name = it },

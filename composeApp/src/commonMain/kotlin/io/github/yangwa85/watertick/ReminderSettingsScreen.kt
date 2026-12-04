@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.yangwa85.watertick.reminder.DefaultNotificationAmounts
@@ -80,6 +81,7 @@ fun ReminderScreen(
     nextReminderAtEpochMillis: Long?,
     dailyGoalMl: Int,
     onSettingsChanged: (ReminderSettings) -> Unit,
+    windowHeight: Dp = 720.dp,
 ) {
     val todayEpochDay = rememberToday().toEpochDays().toLong()
     // 计划状态跟随 initialSettings（即数据库/云端的最新值）：
@@ -527,6 +529,7 @@ fun ReminderScreen(
                 notificationAmounts = amounts
                 showNotificationAmountsDialog = false
             },
+            windowHeight = windowHeight,
         )
     }
 
@@ -596,6 +599,7 @@ fun ReminderScreen(
             },
             initialHour = initialMinute / 60,
             initialMinute = initialMinute % 60,
+            windowHeight = windowHeight,
             onDismiss = { timeField = null },
             onConfirm = { hour, minute ->
                 val value = hour * 60 + minute
@@ -618,6 +622,7 @@ fun ReminderScreen(
             title = "调整第 ${index + 1} 杯时间",
             initialHour = current / 60,
             initialMinute = current % 60,
+            windowHeight = windowHeight,
             onDismiss = { editingPlanIndex = null },
             onConfirm = { hour, minute ->
                 val value = hour * 60 + minute
@@ -1326,6 +1331,7 @@ private fun NotificationAmountsDialog(
     initialAmounts: List<Int>,
     onDismiss: () -> Unit,
     onConfirm: (List<Int>) -> Unit,
+    windowHeight: Dp = 720.dp,
 ) {
     var inputs by remember(initialAmounts) {
         mutableStateOf(initialAmounts.map(Int::toString))
@@ -1340,7 +1346,10 @@ private fun NotificationAmountsDialog(
         onDismissRequest = onDismiss,
         title = { Text("通知水量按钮") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            DialogScrollableContent(
+                windowHeight = windowHeight,
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 Text(
                     "最多 3 个按钮，建议 100–300 ml。每个按钮会直接记录对应水量。",
                     style = MaterialTheme.typography.bodyMedium,

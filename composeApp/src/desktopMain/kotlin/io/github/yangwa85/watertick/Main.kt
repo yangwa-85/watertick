@@ -14,6 +14,8 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.yangwa85.watertick.reminder.DesktopReminderTray
 import kotlinx.coroutines.delay
 import java.awt.Desktop
+import java.awt.Dimension
+import java.awt.GraphicsEnvironment
 import java.awt.Frame
 import java.awt.desktop.AppReopenedListener
 import javax.swing.SwingUtilities
@@ -66,6 +68,8 @@ private fun launchApp(startInTray: Boolean) = application {
     LaunchedEffect(windowVisible) { WindowVisibility.setVisible(windowVisible) }
     // 托盘请求计数：每次点托盘 +1，触发窗口置前/取焦点
     var restoreRequest by remember { mutableIntStateOf(0) }
+    // 托盘「记录喝水…」计数：+1 时让主界面打开录入弹窗
+    var openRecordRequest by remember { mutableIntStateOf(0) }
     // 提醒：桌面端一律走独立置顶窗口（应用内弹框意义不大，切到前台才发现已经错过提醒）
     var showReminderOverlay by remember { mutableStateOf(false) }
     // 全屏提醒窗口首次需要时再创建，之后复用，避免反复创建 Skiko 表面
@@ -87,6 +91,12 @@ private fun launchApp(startInTray: Boolean) = application {
             openWindow = {
                 windowVisible = true
                 restoreRequest++
+            },
+            openRecord = {
+                // 和打开窗口一样先置前，再让主界面弹出录入页
+                windowVisible = true
+                restoreRequest++
+                openRecordRequest++
             },
             onReminder = { message ->
                 // 调度器在后台线程触发，切回 EDT 再改 Compose 状态
@@ -120,6 +130,18 @@ private fun launchApp(startInTray: Boolean) = application {
         }
     }
 
+    // 首次打开的窗口尺寸：宽屏默认更容易放下侧边导航和弹窗，但要按屏幕大小收敛
+    val initialWindowSize = remember {
+        val bounds = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+        val scale = runCatching {
+            GraphicsEnvironment.getLocalGraphicsEnvironment()
+                .defaultScreenDevice.defaultConfiguration.defaultTransform.scaleX
+        }.getOrDefault(1.0)
+        val width = (minOf(1024, bounds.width - 80).coerceAtLeast(680) / scale).dp
+        val height = (minOf(680, bounds.height - 80).coerceAtLeast(460) / scale).dp
+        width to height
+    }
+
     Window(
         // 有托盘时关掉窗口也不退出，收进托盘继续按计划提醒；
         // 没有托盘（少数 Linux 桌面）则直接退出，避免窗口藏起来后无法找回
@@ -135,10 +157,14 @@ private fun launchApp(startInTray: Boolean) = application {
         title = "喝水时刻 · WaterTick",
         // 标题栏 / 任务栏图标与安装包图标保持一致（安装包图标由 build.gradle.kts 指定）
         icon = painterResource("watertick.png"),
-        state = rememberWindowState(width = 840.dp, height = 450.dp),
+        state = rememberWindowState(width = initialWindowSize.first, height = initialWindowSize.second),
     ) {
         // WindowScope 里的 window 就是底层 ComposeWindow（java.awt.Frame）
         val awtWindow = window
+        LaunchedEffect(Unit) {
+            // 窗口被拖得过小时，弹窗和表单会挤到不可用；给一个下限
+            awtWindow.minimumSize = Dimension(680, 460)
+        }
         LaunchedEffect(restoreRequest) {
             if (restoreRequest == 0) return@LaunchedEffect
             // LaunchedEffect 已运行在 EDT，直接操作原生窗口。
@@ -162,6 +188,7 @@ private fun launchApp(startInTray: Boolean) = application {
         }
         App(
             initialDestination = previewDestination,
+            openRecordRequest = openRecordRequest,
             reminderRequest = 0,
             reminderMessage = reminderMessage,
             reminderOverlayVisible = showReminderOverlay,

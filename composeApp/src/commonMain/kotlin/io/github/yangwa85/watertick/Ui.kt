@@ -11,6 +11,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,9 +19,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
@@ -103,6 +107,33 @@ fun rememberToday(): LocalDate {
         }
     }
     return today
+}
+
+/**
+ * 弹窗内容容器：按主窗口高度限高并允许滚动。
+ *
+ * AlertDialog 的内容区不会自动滚动，桌面窗口不是全屏时，表单底部的按钮会被裁掉
+ * （记录喝水、选择时间、通知水量等页面都踩过）。统一用这个容器包一层。
+ *
+ * 注意：不能在这里读 LocalWindowInfo——对话框是独立窗口，尺寸由内容决定，会形成循环约束。
+ * 主窗口高度由调用方（App 的 BoxWithConstraints）传进来，默认值只用于没有上下文的场景。
+ */
+@Composable
+fun DialogScrollableContent(
+    windowHeight: Dp = 720.dp,
+    modifier: Modifier = Modifier,
+    verticalArrangement: Arrangement.Vertical = Arrangement.Top,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // 260dp 留给弹窗标题、按钮和系统留白；再矮也保留 120dp 可滚动区域
+    val maxHeight = (windowHeight - 260.dp).coerceAtLeast(120.dp)
+    Column(
+        modifier = modifier
+            .heightIn(max = maxHeight)
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = verticalArrangement,
+        content = content,
+    )
 }
 
 /**
