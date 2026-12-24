@@ -87,4 +87,12 @@ actual object SyncPreferences {
     actual fun writeReminderPriority(value: String) {
         preferences.edit().putString(REMINDER_PRIORITY_KEY, value).apply()
     }
+
+    actual fun readMeta(key: String): String? = preferences.getString("meta_$key", null)
+
+    actual fun writeMeta(key: String, value: String?) {
+        preferences.edit().apply {
+            if (value == null) remove("meta_$key") else putString("meta_$key", value)
+        }.apply()
+    }
 }

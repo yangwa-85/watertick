@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
  * 把备份写到用户选定的文件里就能跨安装保留。
  */
 class BackupFileActions(
-    /** 当前平台是否支持选文件（桌面端暂不支持） */
+    /** 当前平台是否支持选文件备份 */
     val canUseFiles: Boolean,
     val autoBackupEnabled: Boolean,
     /** 例如「已开启 · 最近 11/29 20:10」 */

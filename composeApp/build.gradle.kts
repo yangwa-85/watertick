@@ -43,6 +43,11 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            // WebDAV 的 PROPFIND / MKCOL / MOVE 是自定义方法，HttpURLConnection 不支持
+            implementation(libs.okhttp)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
         }
         val desktopMain by getting
         desktopMain.dependencies {
@@ -70,8 +75,8 @@ android {
         applicationId = "io.github.yangwa85.watertick"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "1.2.3"
+        versionCode = 11
+        versionName = "1.2.4"
     }
 
     // 统一调试签名入库：本地与 CI 构建签名一致，覆盖升级不丢数据
@@ -123,8 +128,10 @@ compose.desktop {
                     else -> TargetFormat.Deb
                 },
             )
+            // 桌面端 HTTP 客户端使用 JDK 自带的 java.net.http
+            modules("java.net.http")
             packageName = "WaterTick"
-            packageVersion = "1.2.3"
+            packageVersion = "1.2.4"
             description = "WaterTick - Hydration Reminder and Tracker"
             vendor = "WaterTick"
             // 桌面端图标与安卓自适应图标同一套视觉：水色渐变底 + 半杯水

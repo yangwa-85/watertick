@@ -1,5 +1,7 @@
 package io.github.yangwa85.watertick.data
 
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -26,7 +28,20 @@ data class BackupPayload(
     val preferences: BackupPreferences? = null,
 )
 
+/** 压缩后的备份仍是合法 JSON：外壳 + gzip+Base64 数据；旧版明文 JSON 仍可导入 */
+@Serializable
+private data class CompressedBackupEnvelope(
+    val format: String,
+    val schemaVersion: Int,
+    val data: String,
+)
+
 const val BACKUP_SCHEMA_VERSION = 1
+
+/** 剪贴板只用于少量数据；超过该字符数时引导改用备份文件，避免 Android 剪贴板截断 */
+const val CLIPBOARD_BACKUP_MAX_CHARS = 300_000
+
+private const val COMPRESSED_FORMAT = "heshui-backup-gzip"
 
 object BackupCodec {
     private val json = Json {
@@ -34,6 +49,7 @@ object BackupCodec {
         encodeDefaults = true
     }
 
+    @OptIn(ExperimentalEncodingApi::class)
     fun encode(
         entries: List<WaterEntryEntity>,
         settings: List<AppSettingEntity>,
@@ -45,11 +61,33 @@ object BackupCodec {
             settings = settings,
             preferences = preferences,
         )
-        return json.encodeToString(payload)
+        val plain = json.encodeToString(payload)
+        val compressed = BackupCompression.gzip(plain.encodeToByteArray())
+        return json.encodeToString(
+            CompressedBackupEnvelope.serializer(),
+            CompressedBackupEnvelope(
+                format = COMPRESSED_FORMAT,
+                schemaVersion = BACKUP_SCHEMA_VERSION,
+                data = Base64.Default.encode(compressed),
+            ),
+        )
     }
 
+    @OptIn(ExperimentalEncodingApi::class)
     fun decode(raw: String): BackupPayload {
-        val payload = json.decodeFromString<BackupPayload>(raw.trim())
+        val text = raw.trim()
+        val envelope = runCatching {
+            json.decodeFromString<CompressedBackupEnvelope>(text)
+        }.getOrNull()
+        val plain = if (envelope != null && envelope.format == COMPRESSED_FORMAT) {
+            val compressed = runCatching { Base64.Default.decode(envelope.data) }.getOrNull()
+                ?: throw IllegalArgumentException("备份数据已损坏")
+            BackupCompression.gunzip(compressed)?.decodeToString()
+                ?: throw IllegalArgumentException("备份数据已损坏")
+        } else {
+            text
+        }
+        val payload = json.decodeFromString<BackupPayload>(plain)
         require(payload.schemaVersion == BACKUP_SCHEMA_VERSION) {
             "不支持的备份版本"
         }

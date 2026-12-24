@@ -39,6 +39,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.yangwa85.watertick.data.AppContainer
@@ -308,7 +314,25 @@ fun App(
             }
         }
 
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { event ->
+                    val canQuickAdd = event.type == KeyEventType.KeyDown &&
+                        event.isCtrlPressed &&
+                        event.key == Key.Enter &&
+                        destination == Destination.TODAY &&
+                        !showAddRecord &&
+                        editingRecord == null &&
+                        pendingRecordDraft == null
+                    if (canQuickAdd) {
+                        openRecordEditor()
+                        true
+                    } else {
+                        false
+                    }
+                },
+        ) {
             val wide = maxWidth >= 800.dp
             // 存成局部变量：后面在嵌套 lambda（弹窗内容）里不能直接用 BoxWithConstraintsScope.maxHeight
             val windowMaxHeight = maxHeight
@@ -373,6 +397,8 @@ fun App(
                                         nextReminderAtEpochMillis = displayedReminderAt,
                                         syncState = syncState,
                                         onOpenReminder = { destination = Destination.REMINDER },
+                                        onSyncNow = { scope.launch { syncController.syncNow() } },
+                                        onAddRecord = { openRecordEditor() },
                                         onEditRecord = { openRecordEditor(it) },
                                     )
                                     Destination.HISTORY -> HistoryScreen(
@@ -882,6 +908,9 @@ private fun AddRecordContent(
         modifier = Modifier.padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+        RecordHint(
+            icon = drinks.firstOrNull { it.label == drink }?.icon ?: Icons.Rounded.WaterDrop,
+        )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),

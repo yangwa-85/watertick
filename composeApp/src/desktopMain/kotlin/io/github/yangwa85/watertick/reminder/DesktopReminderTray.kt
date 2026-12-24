@@ -179,6 +179,7 @@ object DesktopReminderTray {
                     drinkType = "白水",
                     occurredAt = now,
                 )
+                runCatching { io.github.yangwa85.watertick.sync.SyncEngine(repository).syncIfEnabled() }
                 val settings = repository.reminderSettings.first()
                 val entries = repository.entries.first()
                 val goal = repository.dailyGoal.first()

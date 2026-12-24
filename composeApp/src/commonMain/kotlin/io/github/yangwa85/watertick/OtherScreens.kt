@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Palette
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import io.github.yangwa85.watertick.data.CLIPBOARD_BACKUP_MAX_CHARS
 import io.github.yangwa85.watertick.data.RecordPreferences
 import io.github.yangwa85.watertick.reminder.ReminderSettings
 import io.github.yangwa85.watertick.sync.SyncController
@@ -89,11 +91,14 @@ fun SettingsScreen(
     var showDarkModeDialog by rememberSaveable { mutableStateOf(false) }
     var showHomeStyleDialog by rememberSaveable { mutableStateOf(false) }
     var showAccessoriesDialog by rememberSaveable { mutableStateOf(false) }
-    var showRecordPreferences by rememberSaveable { mutableStateOf(false) }
     var showImportBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var showRecordPreferences by rememberSaveable { mutableStateOf(false) }
     var showWidgetGallery by rememberSaveable { mutableStateOf(false) }
     var showSyncSettings by rememberSaveable { mutableStateOf(false) }
     var showHelp by rememberSaveable { mutableStateOf(false) }
+    var showAppearanceSettings by rememberSaveable { mutableStateOf(false) }
+    var showBackupSettings by rememberSaveable { mutableStateOf(false) }
+    var showAboutSettings by rememberSaveable { mutableStateOf(false) }
     // 开机启动：jpackage 启动器下可见（便携版同样可用），Android 上 supported=false
     val autoStartSupported = remember { AutoStart.isSupported() }
     var autoStartEnabled by remember { mutableStateOf(AutoStart.isEnabled()) }
@@ -113,36 +118,6 @@ fun SettingsScreen(
         }
     }
     val syncState by syncController.status.collectAsState()
-
-    // 更新检查：手动触发，网络失败或没有发布版本时保持当前版本提示
-    var updateChecking by remember { mutableStateOf(false) }
-    var updateCheckLabel by remember { mutableStateOf("当前 ${appVersion()}") }
-    var updateVersion by remember { mutableStateOf<String?>(null) }
-    var updateDownloadUrl by remember { mutableStateOf<String?>(null) }
-
-    fun checkForUpdate() {
-        if (updateChecking) return
-        scope.launch {
-            updateChecking = true
-            updateCheckLabel = "检查中…"
-            val info = runCatching { AppUpdateChecker.checkLatest() }.getOrNull()
-            updateChecking = false
-            when {
-                info == null -> updateCheckLabel = "检查失败：网络不可用"
-                AppUpdateChecker.isNewer(info.version, appVersion()) -> {
-                    updateCheckLabel = "发现新版本"
-                    updateVersion = info.version
-                    updateDownloadUrl = info.url
-                }
-
-                else -> {
-                    updateCheckLabel = "已是最新（${appVersion()}）"
-                    updateVersion = null
-                    updateDownloadUrl = null
-                }
-            }
-        }
-    }
     var importBackupText by rememberSaveable { mutableStateOf("") }
     var backupMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var backupMessageIsError by rememberSaveable { mutableStateOf(false) }
@@ -152,7 +127,6 @@ fun SettingsScreen(
         backupMessageIsError = isError
     }
 
-    // 文件备份：重装应用会清掉本机数据，写到文件里才能跨安装保留
     val backupFiles = rememberBackupFileActions(
         onMessage = { message, isError -> reportBackup(message, isError) },
         onImportContent = { content ->
@@ -195,76 +169,109 @@ fun SettingsScreen(
         return
     }
 
+    if (showAppearanceSettings) {
+        AppearanceSettingsPage(
+            selectedTheme = selectedTheme,
+            accentLabel = accentLabel,
+            darkMode = darkMode,
+            selectedHomeStyle = selectedHomeStyle,
+            selectedAccessories = selectedAccessories,
+            onThemeSelected = onThemeSelected,
+            onOpenAccent = { showAccentDialog = true },
+            onOpenHomeStyle = { showHomeStyleDialog = true },
+            onOpenAccessories = { showAccessoriesDialog = true },
+            onOpenDarkMode = { showDarkModeDialog = true },
+            onBack = { showAppearanceSettings = false },
+        )
+        return
+    }
+
+    if (showBackupSettings) {
+        BackupSettingsPage(
+            canUseFiles = backupFiles.canUseFiles,
+            autoBackupEnabled = backupFiles.autoBackupEnabled,
+            autoBackupLabel = backupFiles.autoBackupLabel,
+            backupMessage = backupMessage,
+            backupMessageIsError = backupMessageIsError,
+            onCopyBackup = {
+                scope.launch {
+                    val result = runCatching { onCreateBackup() }
+                    result.fold(
+                        onSuccess = { json ->
+                            if (json.length > CLIPBOARD_BACKUP_MAX_CHARS) {
+                                reportBackup(
+                                    "备份数据较多，请使用「导出备份文件」",
+                                    isError = true,
+                                )
+                            } else {
+                                clipboard.setText(AnnotatedString(json))
+                                reportBackup("备份已复制（未加密，仅建议少量数据），共 ${json.length} 个字符")
+                            }
+                        },
+                        onFailure = { error ->
+                            reportBackup(
+                                "导出失败：${error.message ?: "未知错误"}",
+                                isError = true,
+                            )
+                        },
+                    )
+                }
+            },
+            onImportClipboard = {
+                val text = clipboard.getText()?.text
+                when {
+                    text.isNullOrBlank() -> reportBackup("剪贴板中没有备份文本", isError = true)
+                    text.length > CLIPBOARD_BACKUP_MAX_CHARS -> reportBackup(
+                        "剪贴板备份数据过多，请改用「从文件恢复」",
+                        isError = true,
+                    )
+                    else -> {
+                        importBackupText = text
+                        showImportBackupDialog = true
+                    }
+                }
+            },
+            onExportFile = {
+                scope.launch {
+                    runCatching { onCreateBackup() }.fold(
+                        onSuccess = { json -> backupFiles.exportToFile(json) },
+                        onFailure = { error ->
+                            reportBackup(
+                                "导出失败：${error.message ?: "未知错误"}",
+                                isError = true,
+                            )
+                        },
+                    )
+                }
+            },
+            onPickImportFile = { backupFiles.pickImportFile() },
+            onToggleAutoBackup = {
+                if (backupFiles.autoBackupEnabled) {
+                    backupFiles.disableAutoBackup()
+                } else {
+                    scope.launch {
+                        runCatching { onCreateBackup() }.onSuccess { json ->
+                            backupFiles.enableAutoBackup(json)
+                        }
+                    }
+                }
+            },
+            onBack = { showBackupSettings = false },
+        )
+        return
+    }
+
+    if (showAboutSettings) {
+        AboutSettingsPage(onBack = { showAboutSettings = false })
+        return
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item { PageHeader(title = "我的", subtitle = "简单设置，没有会员和广告") }
-        item {
-            SettingsSection(title = "主题") {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    Text(
-                        "界面风格",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
-                    Text(
-                        "更换风格会恢复该风格的默认颜色",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    AppTheme.entries.chunked(2).forEach { rowThemes ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            rowThemes.forEach { theme ->
-                                ThemeOption(
-                                    theme = theme,
-                                    selected = selectedTheme == theme,
-                                    onSelect = { onThemeSelected(theme) },
-                                    modifier = Modifier.weight(1f),
-                                )
-                            }
-                            if (rowThemes.size == 1) {
-                                Spacer(Modifier.weight(1f))
-                            }
-                        }
-                    }
-                }
-                SettingsRow(
-                    title = "应用颜色",
-                    value = accentLabel,
-                    onClick = { showAccentDialog = true },
-                )
-                SettingsRow(
-                    title = "首页样式",
-                    value = selectedHomeStyle.label,
-                    onClick = { showHomeStyleDialog = true },
-                )
-                SettingsRow(
-                    title = "杯子配饰",
-                    value = accessorySummary(selectedAccessories),
-                    onClick = { showAccessoriesDialog = true },
-                )
-                SettingsRow(
-                    title = "深浅模式",
-                    value = darkMode.label,
-                    onClick = { showDarkModeDialog = true },
-                )
-            }
-        }
-        item {
-            SettingsSection(title = "桌面小部件") {
-                SettingsRow(
-                    title = "添加到桌面",
-                    value = "4 种样式",
-                    onClick = { showWidgetGallery = true },
-                )
-            }
-        }
         item {
             SettingsSection(title = "饮水") {
                 SettingsRow(
@@ -288,9 +295,18 @@ fun SettingsScreen(
                 )
             }
         }
-        if (autoStartSupported) {
-            item {
-                SettingsSection(title = "开机启动") {
+        item {
+            SettingsSection(title = "主题与外观") {
+                SettingsRow(
+                    title = "界面风格与颜色",
+                    value = "${selectedTheme.displayName} · $accentLabel · ${darkMode.label}",
+                    onClick = { showAppearanceSettings = true },
+                )
+            }
+        }
+        item {
+            SettingsSection(title = "提醒与桌面") {
+                if (autoStartSupported) {
                     SettingsRow(
                         title = AutoStart.platformLabel(),
                         value = if (autoStartEnabled) "已开启" else "未开启",
@@ -317,21 +333,6 @@ fun SettingsScreen(
                             },
                         )
                     }
-                }
-            }
-        }
-        item {
-            SettingsSection(title = "多设备") {
-                SettingsRow(
-                    title = "云同步",
-                    value = syncState.label,
-                    onClick = { showSyncSettings = true },
-                )
-            }
-        }
-        if (autoStartSupported) {
-            item {
-                SettingsSection(title = "桌面提醒") {
                     SettingsRow(
                         title = "提醒方式",
                         value = if (previewActive) {
@@ -347,127 +348,39 @@ fun SettingsScreen(
                         onClick = if (previewActive) null else onPreviewReminder,
                     )
                 }
+                SettingsRow(
+                    title = "桌面小部件",
+                    value = "4 种样式",
+                    onClick = { showWidgetGallery = true },
+                )
             }
         }
         item {
-            SettingsSection(title = "帮助") {
+            SettingsSection(title = "多设备与数据") {
+                SettingsRow(
+                    title = "云同步",
+                    value = syncState.label,
+                    onClick = { showSyncSettings = true },
+                )
+                SettingsRow(
+                    title = "备份与恢复",
+                    value = "文件 · 剪贴板 · 自动备份",
+                    onClick = { showBackupSettings = true },
+                )
+            }
+        }
+        item {
+            SettingsSection(title = "帮助与关于") {
                 SettingsRow(
                     title = "使用指南与自检",
                     value = "教程 · 检查",
                     onClick = { showHelp = true },
                 )
-            }
-        }
-        item {
-            SettingsSection(title = "数据") {
                 SettingsRow(
-                    title = "备份到剪贴板",
-                    value = "JSON · 未加密",
-                    onClick = {
-                        scope.launch {
-                            val result = runCatching { onCreateBackup() }
-                            result.fold(
-                                onSuccess = { json ->
-                                    clipboard.setText(AnnotatedString(json))
-                                    reportBackup("备份已复制，共 ${json.length} 个字符")
-                                },
-                                onFailure = { error ->
-                                    reportBackup(
-                                        "导出失败：${error.message ?: "未知错误"}",
-                                        isError = true,
-                                    )
-                                },
-                            )
-                        }
-                    },
+                    title = "关于与更新",
+                    value = "版本 ${appVersion()}",
+                    onClick = { showAboutSettings = true },
                 )
-                SettingsRow(
-                    title = "从剪贴板恢复",
-                    value = "合并恢复",
-                    onClick = {
-                        val text = clipboard.getText()?.text
-                        if (text.isNullOrBlank()) {
-                            reportBackup("剪贴板中没有备份文本", isError = true)
-                        } else {
-                            importBackupText = text
-                            showImportBackupDialog = true
-                        }
-                    },
-                )
-                if (backupFiles.canUseFiles) {
-                    SettingsRow(
-                        title = "导出备份文件",
-                        value = "重装后可恢复",
-                        onClick = {
-                            scope.launch {
-                                runCatching { onCreateBackup() }.fold(
-                                    onSuccess = { json -> backupFiles.exportToFile(json) },
-                                    onFailure = { error ->
-                                        reportBackup(
-                                            "导出失败：${error.message ?: "未知错误"}",
-                                            isError = true,
-                                        )
-                                    },
-                                )
-                            }
-                        },
-                    )
-                    SettingsRow(
-                        title = "从文件恢复",
-                        value = "选择备份文件",
-                        onClick = { backupFiles.pickImportFile() },
-                    )
-                    SettingsRow(
-                        title = "自动备份",
-                        value = backupFiles.autoBackupLabel ?: "未开启",
-                        onClick = {
-                            if (backupFiles.autoBackupEnabled) {
-                                backupFiles.disableAutoBackup()
-                            } else {
-                                scope.launch {
-                                    runCatching { onCreateBackup() }.onSuccess { json ->
-                                        backupFiles.enableAutoBackup(json)
-                                    }
-                                }
-                            }
-                        },
-                    )
-                }
-                backupMessage?.let { message ->
-                    Text(
-                        message,
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (backupMessageIsError) {
-                            MaterialTheme.colorScheme.error
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        },
-                    )
-                }
-            }
-        }
-        item {
-            SettingsSection(title = "关于") {
-                SettingsRow("数据保存", "全部保存在本机")
-                SettingsRow("版本", appVersion())
-                SettingsRow(
-                    title = "项目主页",
-                    value = "GitHub",
-                    onClick = { openInBrowser(PROJECT_URL) },
-                )
-                SettingsRow(
-                    title = "检查更新",
-                    value = updateCheckLabel,
-                    onClick = { checkForUpdate() },
-                )
-                if (updateDownloadUrl != null) {
-                    SettingsRow(
-                        title = "前往下载新版本",
-                        value = updateVersion ?: "浏览器打开",
-                        onClick = { openInBrowser(updateDownloadUrl!!) },
-                    )
-                }
             }
         }
     }
@@ -809,6 +722,221 @@ fun SettingsScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun SettingsPageHeader(title: String, subtitle: String, onBack: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack) {
+            Icon(Icons.Rounded.ArrowBack, contentDescription = "返回")
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.headlineMedium)
+            Text(
+                subtitle,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppearanceSettingsPage(
+    selectedTheme: AppTheme,
+    accentLabel: String,
+    darkMode: AppDarkMode,
+    selectedHomeStyle: HomeStyle,
+    selectedAccessories: Set<VesselAccessory>,
+    onThemeSelected: (AppTheme) -> Unit,
+    onOpenAccent: () -> Unit,
+    onOpenHomeStyle: () -> Unit,
+    onOpenAccessories: () -> Unit,
+    onOpenDarkMode: () -> Unit,
+    onBack: () -> Unit,
+) {
+    PlatformBackHandler(onBack = onBack)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { SettingsPageHeader("主题与外观", "界面风格、颜色与首页样式", onBack) }
+        item {
+            SettingsSection(title = "界面风格") {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Text(
+                        "更换风格会恢复该风格的默认颜色",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    AppTheme.entries.chunked(2).forEach { rowThemes ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            rowThemes.forEach { theme ->
+                                ThemeOption(
+                                    theme = theme,
+                                    selected = selectedTheme == theme,
+                                    onSelect = { onThemeSelected(theme) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (rowThemes.size == 1) {
+                                Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            SettingsSection(title = "细节") {
+                SettingsRow(title = "应用颜色", value = accentLabel, onClick = onOpenAccent)
+                SettingsRow(title = "首页样式", value = selectedHomeStyle.label, onClick = onOpenHomeStyle)
+                SettingsRow(
+                    title = "杯子配饰",
+                    value = accessorySummary(selectedAccessories),
+                    onClick = onOpenAccessories,
+                )
+                SettingsRow(title = "深浅模式", value = darkMode.label, onClick = onOpenDarkMode)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BackupSettingsPage(
+    canUseFiles: Boolean,
+    autoBackupEnabled: Boolean,
+    autoBackupLabel: String?,
+    backupMessage: String?,
+    backupMessageIsError: Boolean,
+    onCopyBackup: () -> Unit,
+    onImportClipboard: () -> Unit,
+    onExportFile: () -> Unit,
+    onPickImportFile: () -> Unit,
+    onToggleAutoBackup: () -> Unit,
+    onBack: () -> Unit,
+) {
+    PlatformBackHandler(onBack = onBack)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { SettingsPageHeader("备份与恢复", "记录较多时建议使用文件备份", onBack) }
+        item {
+            Text(
+                "备份内容未加密，请妥善保存；剪贴板仅适合少量数据快速迁移。",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (canUseFiles) {
+            item {
+                SettingsSection(title = "文件备份") {
+                    SettingsRow(title = "导出备份文件", value = "重装后可恢复", onClick = onExportFile)
+                    SettingsRow(title = "从文件恢复", value = "选择备份文件", onClick = onPickImportFile)
+                    SettingsRow(
+                        title = "自动备份",
+                        value = autoBackupLabel ?: "未开启",
+                        onClick = onToggleAutoBackup,
+                    )
+                }
+            }
+        }
+        item {
+            SettingsSection(title = "剪贴板备份") {
+                SettingsRow(title = "备份到剪贴板", value = "未加密 · 大记录请用文件", onClick = onCopyBackup)
+                SettingsRow(title = "从剪贴板恢复", value = "未加密 · 少量数据", onClick = onImportClipboard)
+            }
+        }
+        backupMessage?.let { message ->
+            item {
+                Text(
+                    message,
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (backupMessageIsError) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.primary
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutSettingsPage(onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var updateChecking by remember { mutableStateOf(false) }
+    var updateCheckLabel by remember { mutableStateOf("当前 ${appVersion()}") }
+    var updateVersion by remember { mutableStateOf<String?>(null) }
+    var updateDownloadUrl by remember { mutableStateOf<String?>(null) }
+
+    fun checkForUpdate() {
+        if (updateChecking) return
+        scope.launch {
+            updateChecking = true
+            updateCheckLabel = "检查中…"
+            val info = runCatching { AppUpdateChecker.checkLatest() }.getOrNull()
+            updateChecking = false
+            when {
+                info == null -> updateCheckLabel = "检查失败：网络不可用"
+                AppUpdateChecker.isNewer(info.version, appVersion()) -> {
+                    updateCheckLabel = "发现新版本"
+                    updateVersion = info.version
+                    updateDownloadUrl = info.url
+                }
+
+                else -> {
+                    updateCheckLabel = "已是最新（${appVersion()}）"
+                    updateVersion = null
+                    updateDownloadUrl = null
+                }
+            }
+        }
+    }
+
+    PlatformBackHandler(onBack = onBack)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding(),
+        contentPadding = PaddingValues(24.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+    ) {
+        item { SettingsPageHeader("关于与更新", "数据保存在本机，开源免费", onBack) }
+        item {
+            SettingsSection(title = "应用信息") {
+                SettingsRow("数据保存", "全部保存在本机")
+                SettingsRow("版本", appVersion())
+                SettingsRow(
+                    title = "项目主页",
+                    value = "GitHub",
+                    onClick = { openInBrowser(PROJECT_URL) },
+                )
+            }
+        }
+        item {
+            SettingsSection(title = "更新") {
+                SettingsRow(title = "检查更新", value = updateCheckLabel, onClick = { checkForUpdate() })
+                if (updateDownloadUrl != null) {
+                    SettingsRow(
+                        title = "前往下载新版本",
+                        value = updateVersion ?: "浏览器打开",
+                        onClick = { openInBrowser(updateDownloadUrl!!) },
+                    )
+                }
+            }
+        }
     }
 }
 

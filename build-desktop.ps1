@@ -58,7 +58,9 @@ if ($SkipInstaller) {
     }
 } else {
     Write-Host "==> 打包安装包（jpackage，约 1 分钟）" -ForegroundColor Cyan
-    & .\gradlew.bat :composeApp:packageDistributionForCurrentOS --offline --no-configuration-cache --console=plain
+    # packageDistributionForCurrentOS 只负责打安装包，不会刷新 app 目录；
+    # 便携版依赖 app 目录，必须同时执行 createDistributable，否则同步出去的仍是上一次的 exe/jar
+    & .\gradlew.bat :composeApp:packageDistributionForCurrentOS :composeApp:createDistributable --offline --no-configuration-cache --console=plain
     if ($LASTEXITCODE -ne 0) {
         Write-Host "打包失败，exit=$LASTEXITCODE" -ForegroundColor Red
         exit $LASTEXITCODE

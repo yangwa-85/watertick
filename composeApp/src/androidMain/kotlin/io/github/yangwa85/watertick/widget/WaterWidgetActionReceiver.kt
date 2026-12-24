@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import io.github.yangwa85.watertick.data.AppContainer
 import io.github.yangwa85.watertick.reminder.ReminderAlarmScheduler
+import io.github.yangwa85.watertick.sync.SyncEngine
 import io.github.yangwa85.watertick.reminder.ReminderPlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +28,8 @@ class WaterWidgetActionReceiver : BroadcastReceiver() {
                     drinkType = "白水",
                     occurredAt = now.toEpochMilliseconds(),
                 )
+                // 后台快捷记录后尽力同步一次，失败不影响本地记录
+                runCatching { SyncEngine(repository).syncIfEnabled() }
                 val settings = repository.reminderSettings.first()
                 val entries = repository.entries.first()
                 val goal = repository.dailyGoal.first()

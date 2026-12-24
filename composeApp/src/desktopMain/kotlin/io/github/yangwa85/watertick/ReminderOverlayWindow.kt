@@ -102,6 +102,7 @@ fun ReminderOverlayWindow(
                             drinkType = drink,
                             occurredAt = Clock.System.now().toEpochMilliseconds(),
                         )
+                        runCatching { io.github.yangwa85.watertick.sync.SyncEngine(repository).syncIfEnabled() }
                     }
                     onDismiss()
                 },

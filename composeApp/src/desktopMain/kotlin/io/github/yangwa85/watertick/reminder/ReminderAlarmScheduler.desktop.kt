@@ -121,19 +121,17 @@ actual object ReminderAlarmScheduler {
                 // 不再走系统通知：直接弹出录入页，提醒和记录一步完成
                 DesktopReminderTray.requestReminder(message)
                 if (!snooze) {
-                    repository.saveReminderMark(
-                        ReminderMark(
-                            slotKey = lastSlotKey,
-                            deviceId = myDeviceId,
-                            shownAtEpochMs = nowMs,
-                        ),
+                    val mark = ReminderMark(
+                        slotKey = lastSlotKey,
+                        deviceId = myDeviceId,
+                        shownAtEpochMs = nowMs,
                     )
+                    repository.saveReminderMark(mark)
+                    // 只发布提醒标记小文件，另一台设备触发时核对后跳过
+                    if (config.enabled && config.isConfigured) {
+                        runCatching { SyncEngine(repository).publishReminderMark(config, mark) }
+                    }
                 }
-            }
-
-            // 尽快发布标记，另一台设备的下一次触发才能看到；失败不影响本机提醒
-            if (config.enabled && config.isConfigured) {
-                runCatching { SyncEngine(repository).sync(config) }
             }
 
             val nextTrigger = ReminderPlanner.nextTrigger(

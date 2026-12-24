@@ -358,7 +358,7 @@ private fun SyncStatusCard(status: SyncUiState) {
             Spacer(Modifier.height(4.dp))
         }
         Text(
-            "本机标识 ${SyncPreferences.readDeviceId().take(8)} · 云端文件 ${SyncConfig.FILE_NAME}",
+            "本机标识 ${SyncPreferences.readDeviceId().take(8)} · 云端目录 sync/v1",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
         )
@@ -411,8 +411,9 @@ private fun SyncHelpCard() {
         SyncStep("4", "其他设备填写同一套账号、应用密码和同步密码")
         Spacer(Modifier.height(10.dp))
         Text(
-            "说明：应用密码不是登录密码，可随时在坚果云里吊销。同步密码忘记后云端旧文件无法读取，" +
-                "但本机数据不受影响；在云盘里删掉该文件再同步一次，会按当前同步密码重新生成。",
+            "说明：应用密码不是登录密码，可随时在坚果云里吊销。同步密码忘记后云端数据无法读取，" +
+                "但本机数据不受影响；在云盘里删除「sync」文件夹（以及旧的 heshui-sync-v1.bin）再同步一次，" +
+                "会按当前同步密码重新生成。旧版单文件会在首次同步时自动迁移，其他设备请一并升级。",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

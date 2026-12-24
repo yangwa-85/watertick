@@ -47,7 +47,29 @@ expect object SyncPreferences {
     fun readReminderPriority(): String
 
     fun writeReminderPriority(value: String)
+
+    /** 通用同步元数据（HLC、本机清单缓存、目录标记、迁移标记等），null 表示删除 */
+    fun readMeta(key: String): String?
+
+    fun writeMeta(key: String, value: String?)
 }
 
 @OptIn(ExperimentalUuidApi::class)
 internal fun newDeviceId(): String = Uuid.random().toString()
+
+/** 同步协议元数据键 */
+internal object SyncMetaKeys {
+    const val LAST_HLC = "last_hlc"
+    const val DIRS_ENSURED = "dirs_ensured"
+    const val OWN_MANIFEST_JSON = "own_manifest_json"
+    const val OWN_MANIFEST_ETAG = "own_manifest_etag"
+    const val OWN_EPOCH = "own_epoch"
+    const val LEGACY_IMPORTED_ETAG = "legacy_imported_etag"
+    const val LEGACY_MARKER_DONE = "legacy_marker_done"
+}
+
+internal fun SyncPreferences.readLastHlc(): String? = readMeta(SyncMetaKeys.LAST_HLC)
+
+internal fun SyncPreferences.writeLastHlc(value: String) {
+    writeMeta(SyncMetaKeys.LAST_HLC, value)
+}

@@ -23,7 +23,7 @@ import kotlinx.datetime.toLocalDateTime
  * - 手动同步、保存配置后立即同步。
  */
 class SyncController(
-    repository: HeShuiRepository,
+    private val repository: HeShuiRepository,
     private val scope: CoroutineScope,
 ) {
     private val engine = SyncEngine(repository)
@@ -56,11 +56,21 @@ class SyncController(
     }
 
     fun saveConfig(config: SyncConfig) {
+        val previous = SyncPreferences.readConfig()
         SyncPreferences.writeConfig(config)
         debounceJob?.cancel()
+        val targetChanged = previous.serverUrl.trim() != config.serverUrl.trim() ||
+            previous.username.trim() != config.username.trim() ||
+            previous.folder.trim() != config.folder.trim()
         _status.value = loadStatus()
         if (config.enabled && config.isConfigured) {
-            scope.launch { runSync(config) }
+            scope.launch {
+                if (targetChanged) {
+                    // 换了云端目标：旧目录的游标与清单不再适用，保留本地数据与待同步操作
+                    repository.resetSyncState()
+                }
+                runSync(config)
+            }
         }
     }
 

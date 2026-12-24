@@ -16,8 +16,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.layout.*
@@ -104,12 +107,26 @@ fun TodayScreen(
     nextReminderAtEpochMillis: Long?,
     syncState: SyncUiState,
     onOpenReminder: () -> Unit,
+    onSyncNow: () -> Unit,
+    onAddRecord: () -> Unit,
     onEditRecord: (DrinkRecord) -> Unit,
 ) {
+    // 首页常驻时也要按分钟刷新：跨分钟后建议、下次提醒、节奏图当前时间与跨零点日期才不会停在旧值
+    var nowMillis by remember { mutableStateOf(Clock.System.now().toEpochMilliseconds()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = Clock.System.now().toEpochMilliseconds()
+            nowMillis = current
+            val delayMs = (60_000L - current % 60_000L).coerceAtLeast(1_000L)
+            delay(delayMs)
+        }
+    }
     val todayRecords = records.filter { it.dayOffset == 0 }
     val total = todayRecords.sumOf { it.amountMl }
     val progress = (total.toFloat() / goal).coerceIn(0f, 1f)
-    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
+    val now = remember(nowMillis) {
+        Instant.fromEpochMilliseconds(nowMillis).toLocalDateTime(TimeZone.currentSystemDefault())
+    }
     val nextReminderLabel = remember(nextReminderAtEpochMillis) {
         formatNextReminderForHome(nextReminderAtEpochMillis)
     }
@@ -117,7 +134,6 @@ fun TodayScreen(
     val historyPacingEntries = records.filter { it.dayOffset in 1..14 }.map { it.toPacingEntry() }
     val pacingSuggestion = run {
         val nowMinutes = now.hour * 60 + now.minute
-        val nowMillis = Clock.System.now().toEpochMilliseconds()
         WaterPacing.suggest(
             entries = todayPacingEntries,
             history = historyPacingEntries,
@@ -131,13 +147,13 @@ fun TodayScreen(
     }
     // 节奏建议限频：每天最多 3 条，同类型 90 分钟内不重复
     var shownPacingTip by rememberSaveable { mutableStateOf<String?>(null) }
+    var showTipDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(pacingSuggestion, now.date) {
         val suggestion = pacingSuggestion
         if (suggestion == null) {
             shownPacingTip = null
             return@LaunchedEffect
         }
-        val nowMillis = Clock.System.now().toEpochMilliseconds()
         val todayKey = now.date.toString()
         if (PacingTipLimiter.shouldShow(suggestion.kind, nowMillis, todayKey)) {
             PacingTipLimiter.record(suggestion.kind, nowMillis, todayKey)
@@ -152,7 +168,9 @@ fun TodayScreen(
     // 沉浸式：只有顶部的日期行给状态栏让位，背景和水杯一直画到屏幕最上面
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    // 小屏/横屏自动选紧凑水杯，保证水杯、节奏图和状态条尽量留在首屏
+    val compactVessel = maxHeight < 720.dp || maxWidth < 360.dp
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(
@@ -164,7 +182,7 @@ fun TodayScreen(
         verticalArrangement = Arrangement.spacedBy(if (wide) 18.dp else 12.dp),
     ) {
         item {
-            EnterFromBottom(index = 0) { HomeHeader(now, syncState) }
+            EnterFromBottom(index = 0) { HomeHeader(now, syncState, onSyncNow) }
         }
 
         if (wide) {
@@ -185,6 +203,7 @@ fun TodayScreen(
                                 goal = goal,
                                 progress = progress,
                                 compact = true,
+                                onClick = onAddRecord,
                             )
                         }
                         EnterFromBottom(index = 2) {
@@ -192,6 +211,7 @@ fun TodayScreen(
                                 nextReminderLabel = nextReminderLabel,
                                 tip = tip,
                                 onOpenReminder = onOpenReminder,
+                                onOpenTip = { showTipDialog = true },
                             )
                         }
                     }
@@ -213,7 +233,7 @@ fun TodayScreen(
                         EnterFromBottom(index = 2) {
                             TodayRecords(
                                 records = todayRecords,
-                                addHint = "点左侧的「记录喝水」开始记录",
+                                addHint = "点击水杯或按 Ctrl+Enter 开始记录",
                                 onEditRecord = onEditRecord,
                                 visibleRows = VISIBLE_TODAY_ROWS_WIDE,
                             )
@@ -231,7 +251,8 @@ fun TodayScreen(
                             total = total,
                             goal = goal,
                             progress = progress,
-                            compact = false,
+                            compact = compactVessel,
+                            onClick = onAddRecord,
                         )
                     }
                 }
@@ -257,6 +278,7 @@ fun TodayScreen(
                         nextReminderLabel = nextReminderLabel,
                         tip = tip,
                         onOpenReminder = onOpenReminder,
+                        onOpenTip = { showTipDialog = true },
                     )
                 }
             }
@@ -269,6 +291,28 @@ fun TodayScreen(
             addHint = "点一下底部的加号开始记录",
             onEditRecord = onEditRecord,
             modifier = Modifier.align(Alignment.BottomCenter),
+        )
+    }
+    if (showTipDialog) {
+        AlertDialog(
+            onDismissRequest = { showTipDialog = false },
+            title = { Text("节奏建议") },
+            text = {
+                Text(
+                    "$tip\n\n建议会根据你近 14 天的饮水习惯和权威饮水节奏生成，每天最多提示 3 次；可随时调整提醒计划。",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showTipDialog = false
+                        onOpenReminder()
+                    },
+                ) { Text("调整提醒") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTipDialog = false }) { Text("知道了") }
+            },
         )
     }
     }
@@ -298,7 +342,11 @@ fun PageHeader(
 }
 
 @Composable
-private fun HomeHeader(now: kotlinx.datetime.LocalDateTime, syncState: SyncUiState) {
+private fun HomeHeader(
+    now: kotlinx.datetime.LocalDateTime,
+    syncState: SyncUiState,
+    onSyncNow: () -> Unit,
+) {
     val dateLabel = remember(now.date) {
         val weekday = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[
             now.date.dayOfWeek.ordinal,
@@ -316,13 +364,13 @@ private fun HomeHeader(now: kotlinx.datetime.LocalDateTime, syncState: SyncUiSta
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.weight(1f))
-        SyncStatusPill(syncState)
+        SyncStatusPill(syncState, onSyncNow)
     }
 }
 
-/** 首页右上角的同步状态：一枚安静的胶囊，避免一个孤零零的离线图标 */
+/** 首页右上角的同步状态：一枚安静的胶囊，点击立即触发一次同步 */
 @Composable
-private fun SyncStatusPill(state: SyncUiState) {
+private fun SyncStatusPill(state: SyncUiState, onClick: () -> Unit) {
     val (icon, tint) = when (state.phase) {
         SyncPhase.DISABLED -> Icons.Rounded.CloudOff to MaterialTheme.colorScheme.onSurfaceVariant
         SyncPhase.SYNCING -> Icons.Rounded.CloudSync to MaterialTheme.colorScheme.primary
@@ -330,6 +378,9 @@ private fun SyncStatusPill(state: SyncUiState) {
         SyncPhase.FAILED -> Icons.Rounded.CloudOff to MaterialTheme.colorScheme.error
     }
     Surface(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClickLabel = "立即同步", onClick = onClick),
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
         border = BorderStroke(
@@ -387,6 +438,7 @@ private fun WaterDisplay(
     goal: Int,
     progress: Float,
     compact: Boolean,
+    onClick: (() -> Unit)? = null,
 ) {
     // 水位用慢一点的缓动，记录之后能看清水面抬升的过程
     val animatedProgress by animateFloatAsState(
@@ -440,8 +492,26 @@ private fun WaterDisplay(
         previousTotal = total
     }
 
+    val vesselInteraction = remember { MutableInteractionSource() }
+    val vesselModifier = Modifier
+        .size(vesselSize.width, vesselSize.height + headroom + footroom)
+        .then(
+            if (onClick != null) {
+                Modifier
+                    .clip(RoundedCornerShape(48.dp))
+                    .pointerHoverIcon(PointerIcon.Hand)
+                    .clickable(
+                        interactionSource = vesselInteraction,
+                        indication = null,
+                        onClickLabel = "记录喝水",
+                        onClick = onClick,
+                    )
+            } else {
+                Modifier
+            },
+        )
     Box(
-        modifier = Modifier.size(vesselSize.width, vesselSize.height + headroom + footroom),
+        modifier = vesselModifier,
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
@@ -1452,43 +1522,112 @@ private fun DailyStatusStrip(
     nextReminderLabel: String,
     tip: String,
     onOpenReminder: () -> Unit,
+    onOpenTip: () -> Unit,
 ) {
-    // 只留一行：建议 + 下次提醒。剩余量已经在杯子里，不再重复一张卡片
-    Row(
-        modifier = Modifier
+    // 只留一行：建议 + 下次提醒；点建议看说明，点下次提醒进提醒设置
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+        val narrow = maxWidth < 360.dp
+        val containerModifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(AppDimens.cardRadius))
-            .clickable(onClick = onOpenReminder)
-            .padding(horizontal = 4.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            Icons.Rounded.Lightbulb,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            tip,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 2,
-            modifier = Modifier.weight(1f),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(
-            "下次 $nextReminderLabel",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-            maxLines = 1,
-        )
-        Icon(
-            Icons.Rounded.ChevronRight,
-            contentDescription = "提醒设置",
-            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
-            modifier = Modifier.size(16.dp),
-        )
+            .padding(horizontal = 4.dp, vertical = 6.dp)
+        val tipModifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = "查看建议说明", onClick = onOpenTip)
+            .padding(vertical = 2.dp)
+        val reminderModifier = Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClickLabel = "提醒设置", onClick = onOpenReminder)
+            .padding(horizontal = 4.dp, vertical = 2.dp)
+        if (narrow) {
+            Column(modifier = containerModifier) {
+                Row(
+                    modifier = tipModifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.Lightbulb,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        tip,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.End,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Row(
+                        modifier = reminderModifier,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "下次 $nextReminderLabel",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                        )
+                        Icon(
+                            Icons.Rounded.ChevronRight,
+                            contentDescription = "提醒设置",
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            }
+        } else {
+            Row(
+                modifier = containerModifier,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(
+                    modifier = tipModifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        Icons.Rounded.Lightbulb,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        tip,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                Row(
+                    modifier = reminderModifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        "下次 $nextReminderLabel",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                    )
+                    Icon(
+                        Icons.Rounded.ChevronRight,
+                        contentDescription = "提醒设置",
+                        tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -1572,6 +1711,12 @@ private fun TodayRecordsDrawer(
     var expanded by rememberSaveable { mutableStateOf(false) }
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
+    val latestRecord = remember(records) { records.maxByOrNull { it.occurredAt } }
+    val drawerTitle = if (latestRecord == null) {
+        "今天还没有记录，点 + 开始"
+    } else {
+        "今日 ${records.size} 次 · 最近 ${formatClockTime(latestRecord.occurredAt)}"
+    }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // 收起时只露把手和标题：记录内容上拉后看，把首屏留给水杯和节奏
@@ -1703,8 +1848,12 @@ private fun TodayRecordsDrawer(
                         ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text("今日喝水记录", style = MaterialTheme.typography.titleMedium)
-                    Spacer(Modifier.weight(1f))
+                    Text(
+                        drawerTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        modifier = Modifier.weight(1f),
+                    )
                     Row(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
@@ -1713,7 +1862,7 @@ private fun TodayRecordsDrawer(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            if (expanded) "收起" else "${records.size} 条",
+                            if (expanded) "收起" else "展开",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1758,6 +1907,12 @@ private fun TodayRecordsDrawer(
             }
         }
     }
+}
+
+private fun formatClockTime(epochMillis: Long): String {
+    val local = Instant.fromEpochMilliseconds(epochMillis)
+        .toLocalDateTime(TimeZone.currentSystemDefault())
+    return "${local.hour.toString().padStart(2, '0')}:${local.minute.toString().padStart(2, '0')}"
 }
 
 /** 折叠时最多露出的记录条数：手机底部抽屉只露 1 条，宽屏右侧列有空间，多露几条 */

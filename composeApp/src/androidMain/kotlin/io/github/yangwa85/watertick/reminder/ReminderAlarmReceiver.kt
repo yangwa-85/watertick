@@ -124,19 +124,17 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                                 goalMl = goal,
                             )
                         }
-                        repository.saveReminderMark(
-                            ReminderMark(
-                                slotKey = plannedTrigger,
-                                deviceId = myDeviceId,
-                                shownAtEpochMs = nowMs,
-                            ),
+                        val mark = ReminderMark(
+                            slotKey = plannedTrigger,
+                            deviceId = myDeviceId,
+                            shownAtEpochMs = nowMs,
                         )
+                        repository.saveReminderMark(mark)
+                        // 只上传提醒标记小文件，不在这里做全量同步，避免后台超时与流量浪费
+                        if (config.enabled && config.isConfigured) {
+                            runCatching { SyncEngine(repository).publishReminderMark(config, mark) }
+                        }
                     }
-                }
-
-                // 尽快把标记同步出去，另一台设备的下一次触发才能看到；失败不影响本机提醒
-                if (config.enabled && config.isConfigured) {
-                    runCatching { SyncEngine(repository).sync(config) }
                 }
 
                 // 用（可能已合并）最新数据重排下一次提醒

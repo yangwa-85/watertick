@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import io.github.yangwa85.watertick.data.AppContainer
+import io.github.yangwa85.watertick.sync.SyncEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,6 +26,8 @@ class ReminderActionReceiver : BroadcastReceiver() {
                 suspend fun recordWater(amountMl: Int) {
                     val now = Clock.System.now().toEpochMilliseconds()
                     repository.addEntry(amountMl = amountMl, drinkType = "白水", occurredAt = now)
+                    // 后台快捷记录后尽力同步一次，失败不影响本地记录
+                    runCatching { SyncEngine(repository).syncIfEnabled() }
                     ReminderNotificationHelper.cancel(context)
                     // 已经喝了，取消可能还挂着的延后提醒
                     ReminderAlarmScheduler.cancelSnooze()

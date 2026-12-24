@@ -14,7 +14,9 @@ actual object SyncPreferences {
     private const val CLOCK_OFFSET_KEY = "clock_offset_ms"
     private const val REMINDER_PRIORITY_KEY = "reminder_priority"
 
-    private val preferences = Preferences.userRoot().node("io/github/yangwa85/watertick/sync")
+    private val preferences = Preferences.userRoot().node(
+        System.getProperty("watertick.sync.prefs.node") ?: "io/github/yangwa85/watertick/sync",
+    )
 
     actual fun readConfig(): SyncConfig = SyncConfigCodec.decode(preferences.get(CONFIG_KEY, null))
 
@@ -81,5 +83,15 @@ actual object SyncPreferences {
 
     actual fun writeReminderPriority(value: String) {
         preferences.put(REMINDER_PRIORITY_KEY, value)
+    }
+
+    actual fun readMeta(key: String): String? = preferences.get("meta_$key", null)
+
+    actual fun writeMeta(key: String, value: String?) {
+        if (value == null) {
+            preferences.remove("meta_$key")
+        } else {
+            preferences.put("meta_$key", value)
+        }
     }
 }

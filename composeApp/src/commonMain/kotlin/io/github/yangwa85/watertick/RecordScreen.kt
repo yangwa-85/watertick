@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -50,13 +51,12 @@ fun RecordSheetLayout(
             Text(title, style = MaterialTheme.typography.titleLarge)
         }
 
-        RecordHint()
         content()
     }
 }
 
 @Composable
-private fun RecordHint() {
+fun RecordHint(icon: ImageVector = Icons.Rounded.WaterDrop) {
     val primary = MaterialTheme.colorScheme.primary
     val pale = MaterialTheme.colorScheme.primaryContainer
 
@@ -74,7 +74,7 @@ private fun RecordHint() {
             )
         }
         Icon(
-            Icons.Rounded.WaterDrop,
+            icon,
             contentDescription = null,
             tint = primary,
             modifier = Modifier.size(34.dp),
