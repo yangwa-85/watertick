@@ -178,11 +178,13 @@ jobs:
 
             ## 本次更新
 
-            - **修复**：窗口不是全屏时，记录喝水弹窗底部的「记录 xxx ml」被裁掉，导致无法记录
-            - **修复**：矮窗口下时间选择器的表盘会把「确定」按钮挤出屏幕，现在自动切换为输入框
-            - **优化**：桌面窗口增加最小尺寸，默认打开尺寸调整为更合适的 1024×680
-            - **新增**：托盘菜单增加「记录喝水…」，可直接打开录入弹窗，不受快捷水量档位限制
-            - **优化**：项目明确采用 GPL-3.0 开源许可证，README 补充许可说明
+            - **新增**：云同步升级为每设备变更包协议，按变更增量同步；提醒去重只读写独立小标记文件，不再重复下载全量快照。旧版单文件云端数据在首次同步时自动迁移，无需手动操作
+            - **新增**：备份导出/导入支持压缩编码与批量导入，桌面端新增备份文件导出/导入和自动备份；旧版明文备份仍可正常导入
+            - **优化**：「我的」页面精简为 5 个分组，主题外观、备份恢复、帮助与关于等低频设置收纳到二级页
+            - **优化**：首页按分钟自动刷新；点击右上角同步胶囊立即同步；点击水杯或按 Ctrl+Enter 快速记录；窄屏状态条与今日记录抽屉提示更清晰
+            - **修复**：记录喝水页顶部图标现在会随饮品类型切换
+            - **修复**：云端已有文件夹时误报「文件夹不存在」及 WebDAV 覆盖更新兼容问题
+            - **优化**：修复桌面端便携版打包未同步最新构建的问题
 
             - **WaterTick-*-android.apk**：手机安装包，直接安装即可（覆盖安装数据保留，签名一致）
             - **WaterTick-*-windows.zip**：Windows 便携版，解压后双击 `WaterTick.exe`，自带 Java 运行环境，无需安装
@@ -199,11 +201,13 @@ jobs:
 
             ### What's new
 
-            - **Fix**: when the desktop window was not maximized, the "Record xxx ml" button in the record dialog was cut off and could not be reached
-            - **Fix**: on short windows the time picker pushed the confirm buttons off screen; it now switches to a compact input
-            - **Improvement**: minimum window size, plus a more comfortable default size of 1024×680
-            - **New**: "Record a drink…" in the tray menu opens the record dialog directly, without being limited to the quick amounts
-            - **Docs**: the project is now explicitly licensed under GPL-3.0
+            - **New**: cloud sync now uses per-device change packs with incremental sync; reminder deduplication reads and writes only a small marker file instead of downloading the full snapshot. Existing single-file cloud data is migrated automatically on the first sync
+            - **New**: backup export/import now uses compressed encoding and batch import; desktop adds backup file export/import and automatic backup; legacy plaintext backups remain importable
+            - **Improvement**: the "Me" page is reorganized into 5 sections, with lower-frequency settings moved into subpages
+            - **Improvement**: home refreshes every minute; tapping the sync pill triggers sync immediately; tap the glass or press Ctrl+Enter to record quickly; clearer narrow-screen status strip and today's-records drawer
+            - **Fix**: the record dialog's top icon now follows the selected drink type
+            - **Fix**: false "folder not found" errors when the cloud folder already exists, and WebDAV overwrite compatibility
+            - **Improvement**: fixed desktop portable builds not picking up the latest build
 
             - **WaterTick-*-android.apk**: install directly over the old version; your data is kept.
             - **WaterTick-*-windows.zip**: unzip and run `WaterTick.exe`; bundled Java runtime, no installation needed.
