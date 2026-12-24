@@ -183,10 +183,7 @@ fun SettingsScreen(
             onOpenDarkMode = { showDarkModeDialog = true },
             onBack = { showAppearanceSettings = false },
         )
-        return
-    }
-
-    if (showBackupSettings) {
+    } else if (showBackupSettings) {
         BackupSettingsPage(
             canUseFiles = backupFiles.canUseFiles,
             autoBackupEnabled = backupFiles.autoBackupEnabled,
@@ -258,14 +255,9 @@ fun SettingsScreen(
             },
             onBack = { showBackupSettings = false },
         )
-        return
-    }
-
-    if (showAboutSettings) {
+    } else if (showAboutSettings) {
         AboutSettingsPage(onBack = { showAboutSettings = false })
-        return
-    }
-
+    } else {
     LazyColumn(
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
         contentPadding = PaddingValues(24.dp),
@@ -383,6 +375,7 @@ fun SettingsScreen(
                 )
             }
         }
+    }
     }
 
     if (showImportBackupDialog) {
