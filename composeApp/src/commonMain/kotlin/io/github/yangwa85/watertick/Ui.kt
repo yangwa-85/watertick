@@ -125,8 +125,8 @@ fun DialogScrollableContent(
     verticalArrangement: Arrangement.Vertical = Arrangement.Top,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // 260dp 留给弹窗标题、按钮和系统留白；再矮也保留 120dp 可滚动区域
-    val maxHeight = (windowHeight - 260.dp).coerceAtLeast(120.dp)
+    // 220dp 留给弹窗标题、按钮和系统留白；再矮也保留 120dp 可滚动区域
+    val maxHeight = (windowHeight - 220.dp).coerceAtLeast(120.dp)
     Column(
         modifier = modifier
             .heightIn(max = maxHeight)

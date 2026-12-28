@@ -33,13 +33,13 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 
 /**
- * 时间选择器：主窗口够高时用表盘，矮窗口（电脑非全屏）改成输入框。
- * 表盘本身约 300dp 高，窗口不高时会把弹窗按钮挤出屏幕。
+ * 时间选择器：主窗口够高时用表盘，极矮窗口改成输入框。
+ * 阈值留出余量，默认 1024×680 窗口扣除标题栏后仍稳定使用表盘。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AdaptiveTimePicker(state: TimePickerState, windowHeight: Dp) {
-    if (windowHeight >= 680.dp) {
+    if (windowHeight >= 600.dp) {
         TimePicker(state = state)
     } else {
         TimeInput(state = state)
@@ -128,6 +128,7 @@ fun RecordTimeDialog(
         onDismissRequest = onDismiss,
         title = { Text("选择记录时间") },
         text = {
+            DialogScrollableContent(windowHeight = windowHeight) {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,6 +192,7 @@ fun RecordTimeDialog(
                         modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
+            }
             }
         },
         confirmButton = {

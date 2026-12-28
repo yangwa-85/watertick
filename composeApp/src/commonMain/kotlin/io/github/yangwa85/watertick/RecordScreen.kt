@@ -54,30 +54,3 @@ fun RecordSheetLayout(
         content()
     }
 }
-
-@Composable
-fun RecordHint(icon: ImageVector = Icons.Rounded.WaterDrop) {
-    val primary = MaterialTheme.colorScheme.primary
-    val pale = MaterialTheme.colorScheme.primaryContainer
-
-    Box(
-        modifier = Modifier.fillMaxWidth().height(62.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(58.dp)) {
-            drawCircle(color = pale.copy(alpha = 0.7f))
-            drawCircle(
-                color = primary.copy(alpha = 0.12f),
-                radius = size.minDimension * 0.4f,
-                center = center,
-                style = Stroke(width = 1.2.dp.toPx()),
-            )
-        }
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = primary,
-            modifier = Modifier.size(34.dp),
-        )
-    }
-}

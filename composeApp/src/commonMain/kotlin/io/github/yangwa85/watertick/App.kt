@@ -905,12 +905,9 @@ private fun AddRecordContent(
     val quickAmounts = preferences.quickAmounts.ifEmpty { listOf(200, 250, 350) }
 
     Column(
-        modifier = Modifier.padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        RecordHint(
-            icon = drinks.firstOrNull { it.label == drink }?.icon ?: Icons.Rounded.WaterDrop,
-        )
         FlowRow(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -930,14 +927,14 @@ private fun AddRecordContent(
                     },
                 ) {
                     Column(
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 2.dp),
+                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         Icon(
                             option.icon,
                             contentDescription = null,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                             tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(

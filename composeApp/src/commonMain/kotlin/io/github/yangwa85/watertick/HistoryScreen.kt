@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,6 +67,7 @@ fun RealHistoryScreen(
     val zone = TimeZone.currentSystemDefault()
     val today = rememberToday()
     var range by rememberSaveable { mutableStateOf("周") }
+    var showWeeklyReport by rememberSaveable { mutableStateOf(false) }
     var anchorEpochDay by rememberSaveable { mutableIntStateOf(today.toEpochDays()) }
     // 记录锚点是「哪一天选的」：跨零点时，如果用户当时正停在今天，就自动跟到新的一天；
     // 已经翻到历史日期则保持不动，避免把用户正在看的页面顶掉。
@@ -117,6 +119,16 @@ fun RealHistoryScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item { PageHeader(title = "历史", subtitle = "看清节奏，不制造打卡压力") }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = { showWeeklyReport = true }) {
+                    Text("本周周报图")
+                }
+            }
+        }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("日", "周", "月").forEach { item ->
@@ -175,6 +187,16 @@ fun RealHistoryScreen(
                 }
             }
         }
+    }
+
+    if (showWeeklyReport) {
+        val report = remember(records, goal, today) {
+            buildWeeklyReport(records, goal, today, zone)
+        }
+        WeeklyReportDialog(
+            report = report,
+            onDismiss = { showWeeklyReport = false },
+        )
     }
 }
 
