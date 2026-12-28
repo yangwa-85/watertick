@@ -31,9 +31,9 @@ class SyncEngine(
         return try {
             syncLocked(config)
         } catch (error: SyncException) {
-            SyncOutcome.Failure(error.message ?: "同步失败")
+            SyncOutcome.Failure(sanitizeSyncErrorMessage(error.message ?: "同步失败"))
         } catch (error: Throwable) {
-            SyncOutcome.Failure(error.message?.takeIf { it.isNotBlank() } ?: "同步失败")
+            SyncOutcome.Failure(sanitizeSyncErrorMessage(error.message ?: "同步失败"))
         } finally {
             GLOBAL_SYNC_MUTEX.unlock()
         }
@@ -135,15 +135,46 @@ class SyncEngine(
     )
 
     private suspend fun loadOwnManifest(backend: SyncBackend, deviceId: String): OwnState {
-        val cachedJson = SyncPreferences.readMeta(SyncMetaKeys.OWN_MANIFEST_JSON)
-        val cachedEtag = SyncPreferences.readMeta(SyncMetaKeys.OWN_MANIFEST_ETAG)?.takeIf { it.isNotBlank() }
+        // 清单缓存只放在本机偏好里；桌面 Java Preferences 单值上限 8192 字符，
+        // 包列表变长后会超过限制并抛 "Value too long"，因此缓存过长时直接放弃缓存，改用完整 GET。
+        val rawCachedJson = SyncPreferences.readMeta(SyncMetaKeys.OWN_MANIFEST_JSON)
+        val cachedJson = rawCachedJson
+            ?.takeIf { it.length <= MAX_PREF_CACHE_CHARS }
+            ?.takeIf { decodeManifest(it) != null }
+        if (rawCachedJson != null && cachedJson == null) {
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, null)
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_ETAG, null)
+        }
+        val cachedEtag = cachedJson?.let {
+            SyncPreferences.readMeta(SyncMetaKeys.OWN_MANIFEST_ETAG)?.takeIf { tag -> tag.isNotBlank() }
+        }
         val result = backend.get(SyncLayout.manifestPath(deviceId), etag = cachedEtag)
         return when (result) {
-            is RemoteGet.NotModified -> OwnState(
-                manifest = cachedJson?.let(::decodeManifest),
-                etag = result.etag ?: cachedEtag,
-                epoch = SyncPreferences.readMeta(SyncMetaKeys.OWN_EPOCH)?.takeIf { it.isNotBlank() } ?: newUuid(),
-            )
+            is RemoteGet.NotModified -> {
+                val cached = cachedJson?.let(::decodeManifest)
+                if (cached != null) {
+                    OwnState(
+                        manifest = cached,
+                        etag = result.etag ?: cachedEtag,
+                        epoch = SyncPreferences.readMeta(SyncMetaKeys.OWN_EPOCH)?.takeIf { it.isNotBlank() } ?: newUuid(),
+                    )
+                } else {
+                    // 理论上不会走到：没有可用缓存时不带 If-None-Match，兜底再完整拉一次
+                    when (val fallback = backend.get(SyncLayout.manifestPath(deviceId))) {
+                        is RemoteGet.Ok -> {
+                            val parsed = decodeManifest(fallback.bytes)
+                                ?: throw SyncException("云端数据格式无法识别，请确认各设备版本一致")
+                            cacheOwnManifest(fallback.bytes, fallback.etag, parsed.epoch)
+                            OwnState(manifest = parsed, etag = fallback.etag, epoch = parsed.epoch)
+                        }
+                        else -> OwnState(
+                            manifest = null,
+                            etag = null,
+                            epoch = SyncPreferences.readMeta(SyncMetaKeys.OWN_EPOCH)?.takeIf { it.isNotBlank() } ?: newUuid(),
+                        )
+                    }
+                }
+            }
 
             is RemoteGet.Missing -> {
                 SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, null)
@@ -156,12 +187,22 @@ class SyncEngine(
             is RemoteGet.Ok -> {
                 val parsed = decodeManifest(result.bytes)
                     ?: throw SyncException("云端数据格式无法识别，请确认各设备版本一致")
-                SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, result.bytes.decodeToString())
-                SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_ETAG, result.etag.orEmpty())
-                SyncPreferences.writeMeta(SyncMetaKeys.OWN_EPOCH, parsed.epoch)
+                cacheOwnManifest(result.bytes, result.etag, parsed.epoch)
                 OwnState(manifest = parsed, etag = result.etag, epoch = parsed.epoch)
             }
         }
+    }
+
+    private fun cacheOwnManifest(bytes: ByteArray, etag: String?, epoch: String) {
+        val text = bytes.decodeToString()
+        if (text.length <= MAX_PREF_CACHE_CHARS) {
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, text)
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_ETAG, etag.orEmpty())
+        } else {
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, null)
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_ETAG, null)
+        }
+        SyncPreferences.writeMeta(SyncMetaKeys.OWN_EPOCH, epoch)
     }
 
     // ---- 拉取 ----
@@ -508,7 +549,12 @@ class SyncEngine(
     ) {
         val bytes = SyncJson.encodeToString(DeviceManifest.serializer(), manifest).encodeToByteArray()
         backend.putAtomic(SyncLayout.manifestPath(deviceId), bytes, overwrite = true)
-        SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, bytes.decodeToString())
+        val text = bytes.decodeToString()
+        if (text.length <= MAX_PREF_CACHE_CHARS) {
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, text)
+        } else {
+            SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_JSON, null)
+        }
         SyncPreferences.writeMeta(SyncMetaKeys.OWN_MANIFEST_ETAG, null)
         SyncPreferences.writeMeta(SyncMetaKeys.OWN_EPOCH, manifest.epoch)
     }
@@ -732,9 +778,25 @@ class SyncEngine(
         const val MAX_MIGRATION_ATTEMPTS = 3
         const val MAX_OPS_PER_PACK = 200
         const val MAX_PACK_BYTES = 200_000
-        const val COMPACT_PACK_THRESHOLD = 64
+        const val COMPACT_PACK_THRESHOLD = 24
         const val MAX_DEVICES = 20
         const val DEVICE_HEARTBEAT_MS = 30L * 60 * 1000
         const val DEVICE_RETENTION_MS = 90L * 24 * 60 * 60 * 1000
+        const val MAX_PREF_CACHE_CHARS = 6_000
+    }
+}
+
+private const val MAX_ERROR_CHARS = 240
+
+/** 避免把超长异常（例如 Preferences 的 "Value too long" 整段值）直接显示到界面导致卡死 */
+internal fun sanitizeSyncErrorMessage(raw: String): String {
+    val trimmed = raw.trim()
+    return when {
+        trimmed.isEmpty() -> "同步失败"
+        trimmed.contains("Value too long", ignoreCase = true) ||
+            (trimmed.contains("文件名") && trimmed.contains("太长")) ->
+            "本地同步缓存异常，已自动清理，请重新点击同步"
+        trimmed.length > MAX_ERROR_CHARS -> trimmed.take(MAX_ERROR_CHARS) + "…"
+        else -> trimmed
     }
 }

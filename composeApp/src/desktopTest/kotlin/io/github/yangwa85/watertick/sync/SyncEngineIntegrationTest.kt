@@ -308,4 +308,13 @@ class SyncEngineIntegrationTest {
         val remoteMark = repoB.syncSnapshot().second.none { it.key == io.github.yangwa85.watertick.reminder.ReminderMarkCodec.SETTING_KEY }
         assertTrue(remoteMark)
     }
+
+    @Test
+    fun sanitizeSyncErrorMessageHidesLongPreferenceValue() {
+        val raw = "Value too long: " + "{\"packs\":[]}".repeat(1000)
+        assertEquals("本地同步缓存异常，已自动清理，请重新点击同步", sanitizeSyncErrorMessage(raw))
+        assertEquals("同步失败", sanitizeSyncErrorMessage("   "))
+        val long = "x".repeat(400)
+        assertEquals(241, sanitizeSyncErrorMessage(long).length)
+    }
 }

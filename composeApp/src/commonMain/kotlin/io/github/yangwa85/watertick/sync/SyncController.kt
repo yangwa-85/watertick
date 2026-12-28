@@ -1,6 +1,7 @@
 package io.github.yangwa85.watertick.sync
 
 import io.github.yangwa85.watertick.data.HeShuiRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -126,11 +127,12 @@ class SyncController(
                 }
 
                 is SyncOutcome.Failure -> {
-                    SyncPreferences.writeLastError(outcome.message)
+                    val message = sanitizeSyncErrorMessage(outcome.message)
+                    SyncPreferences.writeLastError(message)
                     _status.value = SyncUiState(
                         phase = SyncPhase.FAILED,
                         lastSyncAtEpochMs = lastSyncAt(),
-                        message = outcome.message,
+                        message = message,
                         conflictNotice = conflictNotice(),
                         devices = SyncPreferences.readDevices(),
                         clockOffsetMs = SyncPreferences.readClockOffsetMs(),
@@ -138,6 +140,22 @@ class SyncController(
                     outcome
                 }
             }
+        } catch (error: CancellationException) {
+            // 页面/作用域取消时不能把状态永久留在“同步中”
+            _status.value = loadStatus()
+            throw error
+        } catch (error: Throwable) {
+            val message = sanitizeSyncErrorMessage(error.message ?: "同步失败")
+            runCatching { SyncPreferences.writeLastError(message) }
+            _status.value = SyncUiState(
+                phase = SyncPhase.FAILED,
+                lastSyncAtEpochMs = lastSyncAt(),
+                message = message,
+                conflictNotice = conflictNotice(),
+                devices = SyncPreferences.readDevices(),
+                clockOffsetMs = SyncPreferences.readClockOffsetMs(),
+            )
+            SyncOutcome.Failure(message)
         } finally {
             mutex.unlock()
         }

@@ -90,6 +90,9 @@ actual object SyncPreferences {
     actual fun writeMeta(key: String, value: String?) {
         if (value == null) {
             preferences.remove("meta_$key")
+        } else if (value.length > 8000) {
+            // Java Preferences 单值上限 8192 字符；超长缓存直接忽略，避免抛出带整段内容的异常
+            preferences.remove("meta_$key")
         } else {
             preferences.put("meta_$key", value)
         }
