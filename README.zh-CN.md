@@ -1,26 +1,27 @@
-# 喝水时刻 WaterTick
+# WaterTick
 
 [English](README.md) | **简体中文**
 
-> **手机、电脑与 Mac/Linux 多端喝水提醒，同一轮只响一次。**
-> **Hydration reminders that follow you between phone and desktop.**
+> **工位电脑全屏提醒喝水，手机自动跳过；下班电脑关了，手机接手。**
+
+**免费开源 · 无广告 · 无账号 · 数据只在本机和你的网盘 · 不配置同步也能完整使用**
 
 [官网](https://yangwa-85.github.io/watertick/) · [下载最新版](https://github.com/yangwa-85/watertick/releases/latest) · [使用教程](使用教程.md)
 
-<img src="docs/assets/shot-home.png" width="240" alt="喝水时刻首页：今日水位、完成度与下次提醒"> <img src="docs/assets/shot-desktop.png" width="600" alt="喝水时刻电脑版：左侧导航、今日水位、饮水节奏与今日流水">
+<img src="docs/assets/shot-home.png" width="240" alt="WaterTick 首页：今日水位、完成度与下次提醒"> <img src="docs/assets/shot-desktop.png" width="600" alt="WaterTick 电脑版：左侧导航、今日水位、饮水节奏与今日流水">
 
 ## 简介
 
-喝水时刻是一款开源的多端喝水提醒与记录应用，使用 Kotlin Multiplatform 与 Compose Multiplatform 构建，支持 **Android、Windows**，并提供 **macOS 与 Linux** 的预览构建。它把提醒放在你正在使用的设备上：工位上电脑先提醒，手机自动跳过；电脑关了，手机接手。
+WaterTick 是一款免费开源的多端喝水提醒与记录应用，使用 Kotlin Multiplatform 与 Compose Multiplatform 构建，支持 **Android、Windows**，并提供 **macOS 与 Linux** 的预览构建。工位上电脑先全屏提醒，手机自动跳过；电脑关了，手机接手。
 
-记录保存在本机 SQLite，可选通过你自己的 WebDAV 网盘（默认坚果云）做端到端加密同步。公司电脑、家里电脑、手机可以共用一份记录。没有账号体系，没有服务器，免费无广告。
+免费开源、无广告、无账号、没有服务器；记录保存在本机 SQLite，可选通过你自己的 WebDAV 网盘（默认坚果云）做端到端加密同步。**不配置同步也能完整使用。**
 
 <details>
 <summary>English overview</summary>
 
-WaterTick is an open-source hydration tracker for Android, Windows, macOS and Linux, built with Kotlin Multiplatform and Compose Multiplatform. It puts the reminder on the device you are actually using: the office PC speaks up first, so your phone stays quiet; when the PC is shut down, the phone takes over.
+WaterTick is a free, open-source hydration reminder for Android, Windows, macOS and Linux, built with Kotlin Multiplatform and Compose Multiplatform. When you are at your desk, your work PC reminds you in full screen and your phone skips the same round; when the PC is shut down, your phone takes over.
 
-Records live in on-device SQLite and can optionally sync across your phones and computers through your own WebDAV storage (Nutstore by default), encrypted end-to-end with AES-256-GCM. No account with us, no server of ours, no ads.
+No ads, no account, no server of ours: records stay in on-device SQLite, and sync through your own WebDAV storage (Nutstore by default) is optional and end-to-end encrypted with AES-256-GCM. The app works fully without configuring sync.
 
 </details>
 
