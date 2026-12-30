@@ -51,6 +51,14 @@ jobs:
           chmod +x gradlew
           ./gradlew :composeApp:createDistributable --stacktrace
 
+      # 免费 ad-hoc 本地签名：不消除 Gatekeeper 首次拦截，但避免“应用已损坏”等签名异常；
+      # 必须在压缩之前签名，否则后续改动会让签名失效
+      - name: Ad-hoc sign app
+        run: |
+          APP="composeApp/build/compose/binaries/main/app/WaterTick.app"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+
       # ditto 会保留 .app 包内的符号链接和权限，普通 zip 可能破坏 bundle 结构
       - name: Zip macOS app
         run: |
